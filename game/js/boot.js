@@ -68,4 +68,5 @@ let last = performance.now();
 const loop = t => { requestAnimationFrame(loop); const dt = Math.max(0, (t - last) / 1000); last = t; try { app.frame(dt); } catch (e) { if (!window.__err) { window.__err = e; console.error(e); } } };
 requestAnimationFrame(loop);
 document.getElementById('wait')?.remove();
+if (/who=/.test(location.search)) window.game = app; // the test pages look inside
 if (/check$/.test(location.hash)) import('./check.js').then(m => m.check(app, listen)); // lets a tester look inside
