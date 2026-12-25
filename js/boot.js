@@ -28,10 +28,13 @@ size();
 
 // touches: the game takes them all, so the page can't scroll, zoom, reload or select
 const pos = e => [e.clientX * app.dpr, e.clientY * app.dpr];
-cv.addEventListener('pointerdown', e => { if (e.button > 0) return; try { cv.setPointerCapture(e.pointerId); } catch { /* fine */ } app.down(e.pointerId, ...pos(e)); awake(); guard(); });
-cv.addEventListener('pointermove', e => app.move(e.pointerId, ...pos(e)));
-cv.addEventListener('pointerup', e => { app.move(e.pointerId, ...pos(e)); app.up(e.pointerId); unlock(); });
-cv.addEventListener('pointercancel', e => app.up(e.pointerId, true));
+const listen = el => {
+  el.addEventListener('pointerdown', e => { if (e.button > 0) return; try { el.setPointerCapture(e.pointerId); } catch { /* fine */ } app.down(e.pointerId, ...pos(e)); awake(); guard(); });
+  el.addEventListener('pointermove', e => app.move(e.pointerId, ...pos(e)));
+  el.addEventListener('pointerup', e => { app.move(e.pointerId, ...pos(e)); app.up(e.pointerId); unlock(); });
+  el.addEventListener('pointercancel', e => app.up(e.pointerId, true));
+};
+listen(cv);
 for (const n of ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'gesturechange', 'contextmenu', 'dblclick', 'selectstart', 'dragstart']) document.addEventListener(n, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 document.addEventListener('wheel', e => e.preventDefault(), { passive: false });
 addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return; if (/^Arrow|^ $|^Enter$/.test(e.key)) e.preventDefault(); if (!e.repeat) app.key(e.key.length === 1 ? e.key.toLowerCase() : e.key, true); });
@@ -54,4 +57,4 @@ let last = performance.now();
 const loop = t => { requestAnimationFrame(loop); const dt = Math.max(0, (t - last) / 1000); last = t; try { app.frame(dt); } catch (e) { if (!window.__err) { window.__err = e; console.error(e); } } };
 requestAnimationFrame(loop);
 document.getElementById('wait')?.remove();
-if (location.hash === '#check') window.game = app; // lets a tester look inside
+if (location.hash === '#check') import('./check.js').then(m => m.check(app, listen)); // lets a tester look inside
