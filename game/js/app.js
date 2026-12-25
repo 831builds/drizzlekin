@@ -127,12 +127,13 @@ export class App {
     const t = this.talk, l = t.L[t.i], full = l.t.length; if (t.watch) { t.n = full; return; }
     if (t.n < full) { t.n = full; return; }
     if (l.pick) return;
+    if (l.run && !l.ran) { l.ran = true; l.run(); } // a very quick tap still gets what the line gives
     sfx('page'); t.i++; t.n = 0; t.onLine?.(t.i);
     if (t.i >= t.L.length) { this.talk = null; this.talkEnd = this.time; t.then?.(); }
   }
   drawTalk(dt) {
     const t = this.talk, g = this.g, l = t.L[t.i], old = Math.floor(t.n);
-    if (old === 0 && l.run && !l.ran) { l.ran = true; l.run(); }
+    if (l.run && !l.ran) { l.ran = true; l.run(); }
     t.n = Math.min(l.t.length, t.n + dt * 48); if (Math.floor(t.n) > old && Math.floor(t.n) % 3 === 0) sfx('talk');
     const lines = wrap(l.t, this.W - 32), h = Math.max(46, 18 + lines.length * LINE), y = this.viewH - h - 4;
     box(g, 5, y, this.W - 10, h);
