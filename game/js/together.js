@@ -54,7 +54,7 @@ this.o.ready?.(readLink(this.o.link?.get()));
     this.p = this.net.partner(); if (this.p?.w) this.stepT += dt * 7.2; else this.stepT = 0;
   }
   visible() { return this.here && this.area === this.me.area ? this.p : null; }
-  sprite(list) { const p = this.visible(), m = this.net?.mate; if (p) list.push({ y: p.y - 0.2, s: person({ coat: 'teal', skin: 0, hair: 'black', hs: 'short', ...(m?.look || {}), ...(m?.coat ? { coat: m.coat } : {}) }, p.d, p.w ? Math.floor(this.stepT) % 4 : 0), x: p.x, sh: 7, mate: 1, mode: this.mode }); }
+  sprite(list) { const p = this.visible(), m = this.net?.mate; if (p) list.push({ y: p.y - 0.2, s: person({ coat: m?.coat || 'teal', skin: 0, hair: 'brown', hs: 'short', ...(m?.look || {}) }, p.d, p.w ? Math.floor(this.stepT) % 4 : 0), x: p.x, sh: 7, mate: 1, mode: this.mode }); }
   tag(g, x, y) { if (this.app.emotes.on.has(IT)) return; const n = this.net.mate?.name; if (n) text(g, n, x, y - 2, CREAM, { align: 0.5, outline: INK }); }
   arrow(g, cx, cy, vw, vh, t) { // a small see-through pointer at the edge, only while they're out of view
     const p = this.visible(), a = this.app; if (!p) return; const x = p.x - cx, y = p.y - 12 - cy; if (x > -4 && x < vw + 4 && y > 4 && y < vh + 6) return;

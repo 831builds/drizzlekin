@@ -166,4 +166,4 @@ const SFX = {
 };
 Object.assign(SFX, SFX2((...v) => beep(...v), (...v) => hiss(...v)));
 export function warm(name) { if (ctx && !ready[name]) music2(name); } // get a song ready before it's needed
-export function sfx(name) { if (!ctx || muted || ctx.state !== 'running') return; try { SFX[name]?.(); } catch { /* sound is optional */ } }
+export function sfx(name) { globalThis.__heard?.(name); if (!ctx || muted || ctx.state !== 'running') return; try { SFX[name]?.(); } catch { /* sound is optional */ } }
