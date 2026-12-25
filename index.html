@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Drizzlekin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="A small, rainy monster game. Early sample.">
+<meta name="theme-color" content="#1b2c3a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Drizzlekin">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #1b2c3a; position: fixed; inset: 0; width: 100%; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+canvas { display: block; touch-action: none; image-rendering: pixelated; outline: none; }
+#safe { position: fixed; visibility: hidden; pointer-events: none; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+#wait, #turn { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; color: #fff8e4; background: #1b2c3a; font: 20px system-ui, sans-serif; padding: 24px; }
+#turn { display: none; }
+.turn #turn { display: flex; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Drizzlekin, a monster game"></canvas>
+<div id="safe"></div>
+<div id="wait">Shaking off the rain...</div>
+<div id="turn">Turn your phone upright to play</div>
+<noscript>This game needs JavaScript turned on.</noscript>
+<script type="module" src="js/boot.js"></script>
+</body>
+</html>
