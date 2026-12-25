@@ -102,7 +102,9 @@ export function openMenu(a) {
     t += dt; shade(g, a, 0.5); const w = a.W, x = 5, y = a.safeT + 5, h = a.H - a.safeB - y - 6; box(g, x, y, w - 10, h);
     const tw = Math.floor((w - 24 - 28) / 3); [['team', 'Team'], ['found', 'Found'], ['opts', 'Options']].forEach(([k, l], i) => a.button('tab' + k, x + 6 + i * (tw + 3), y + 6, tw, 24, { label: l, color: tab === k ? 'teal' : 'cream' }, () => { tab = k; pick = 0; }));
     a.button('close', w - 37, y + 6, 26, 24, { icon: 'x', color: 'red' }, () => { sfx('back'); close(); });
-    const X = x + 8, wi = w - 26, Y0 = y + 36, dark = '#3a2a20', mid = '#8a6c4c';
+    const X = x + 8, wi = w - 26, dark = '#3a2a20', mid = '#8a6c4c'; let Y0 = y + 36;
+    if (!a.env.standalone && a.env.canFull && !a.env.isFull()) { a.button('fullbig', X, Y0, wi, 30, { label: 'Go full screen', icon: 'full', color: 'gold' }, () => a.env.toggleFull()); Y0 += 36; } // one tap, on every tab
+    else if (!a.env.standalone && a.env.ios && !a.env.canFull) { slab(g, X, Y0, wi, 30, '#dcc498', 2); wrap('For full screen: in Safari tap Share, then Add to Home Screen, and open it there.', wi - 12).slice(0, 2).forEach((l, i) => text(g, l, X + wi / 2, Y0 + 5 + i * 11, dark, { align: 0.5 })); Y0 += 36; }
     if (tab === 'team') teamTab(g, X, Y0, wi, y + h - 8); else if (tab === 'found') foundTab(g, X, Y0, wi, y + h - 8); else optsTab(g, X, Y0, wi, y + h - 8);
     function teamTab(g, X, Y, W0, B) {
       if (!S.team.length) { wrap('No friends yet. The bus shelter would be a good place to look.', W0).forEach((l, i) => text(g, l, X, Y + 6 + i * 11, dark)); return; }
@@ -116,7 +118,7 @@ export function openMenu(a) {
       const k = list[pick], yy = B - 54; g.fillStyle = '#cfae7c'; g.fillRect(X, yy - 4, W0, 1); if (S.seen[k]) wrap(`${KIN[k].note} ${KIN[k].way}. ${KIN[k].style}.`, W0).slice(0, 5).forEach((l, i) => text(g, l, X, yy + i * 10, dark)); else text(g, { sluggage: 'Somewhere slow, near the start.', kettlecraw: 'Something whistles by the water.', spokehog: 'A light on the bike path.', pinecrank: 'Shouting in the firs.', fogget: 'Lost in the Fog Dell.', mudgeon: 'Something big, under a bridge.' }[k], X, yy, dark);
     }
     function optsTab(g, X, Y, W0, B) {
-      const rows = [[a.set.mute ? 'Sound is off' : 'Sound is on', 'teal', () => a.setOpt('mute', !a.set.mute)]]; if (a.env.canFull) rows.push([a.env.isFull() ? 'Leave full screen' : 'Full screen', 'teal', () => a.env.toggleFull()]);
+      const rows = [[a.set.mute ? 'Sound is off' : 'Sound is on', 'teal', () => a.setOpt('mute', !a.set.mute)]]; if (a.env.canFull && a.env.isFull()) rows.push(['Leave full screen', 'teal', () => a.env.toggleFull()]);
       rows.push(['Save now', 'gold', () => a.store(false)], ['How to play', 'cream', () => { close(); a.say('How to play', ['Drag on the left to walk. The big button talks and looks at things.', 'Walk up to a wild monster to start a fight. Bus stops heal everyone.', 'In a fight: tap a blue square to move, then pick an attack. Attacks that say rests need a turn or two before you can use them again.', 'When a wild one is nearly worn out, throw a river stone to bring it along. You can carry three friends.', 'The game saves by itself every 2 minutes and after big moments. For now the save stays on this phone.']); }], ['Back to the title', 'slate', () => { a.store(); close(); a.go('title', null, 'dark'); }]);
       const bh = Math.min(32, Math.floor((B - Y - 40) / rows.length) - 5); rows.forEach(([l, c, f], i) => a.button('op' + i, X, Y + i * (bh + 5), W0, bh, { label: l, color: c }, f)); wrap(a.env.standalone ? '' : a.env.ios ? 'For full screen: tap Share, then Add to Home Screen, and open it from there. The save there is a separate one.' : 'For the best full screen, add this page to your Home Screen and open it from there.', W0).forEach((l, i) => text(g, l, X, Y + rows.length * (bh + 5) + 4 + i * 10, mid));
     }
