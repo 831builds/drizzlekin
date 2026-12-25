@@ -119,7 +119,7 @@ export class Fight {
     const a = this.app, S = a.state, b = this.b, won = b.over === 'win';
     S.battle = null; S.stones = b.stones; b.teams.p1.forEach((m, i) => { S.team[i].hp = m.hp; });
     this.done = () => {
-      if (!won) { music(null); return a.say('', ['Everyone is worn out. You pull up your hood and carry your friends back.'], () => { a.go('field', { after: () => a.tell('You rested at ' + CAMPS[S.camp][2], 3) }, 'dark'); const sw = a.fade.swap; a.fade.swap = () => { const c = CAMPS[S.camp]; S.x = c[0] * T; S.y = c[1] * T; S.dir = 'down'; healAll(S); S.gone = {}; sw(); sfx('heal'); a.store(); }; }); }
+      if (!won) { music(null); if (this.info.boss) S.flags.tired = (S.flags.tired || 0) + 1; return a.say('', ['Everyone is worn out. You pull up your hood and carry your friends back.', ...(this.info.boss ? [S.team.length < 3 ? 'Mudgeon looked tired too. More friends would help. Throw a river stone at a worn out wild one, and it comes along.' : 'Mudgeon looked tired too. One more try might do it.'] : [])], () => { a.go('field', { after: () => a.tell('You rested at ' + CAMPS[S.camp][2], 3) }, 'dark'); const sw = a.fade.swap; a.fade.swap = () => { const c = CAMPS[S.camp]; S.x = c[0] * T; S.y = c[1] * T; S.dir = 'down'; healAll(S); S.gone = {}; sw(); sfx('heal'); a.store(); }; }); }
       music(null); sfx('win');
       const foe = b.beaten[b.beaten.length - 1], lines = [], ups = B.rewards(b, S.team);
       for (const k of b.beaten) S.caught[k.kind] = S.caught[k.kind] || 0;

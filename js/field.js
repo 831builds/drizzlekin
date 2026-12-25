@@ -10,6 +10,7 @@ import { talkTo, readThing, CAMPS, healAll, gainStarter } from './story.js';
 import { openMenu, openMap, openStarter, openEnding } from './menus.js';
 
 const CH = 96, SPEED = 86;
+const tired = (m, n = 0) => { m.hp = Math.round(m.hp * (1 - 0.1 * Math.min(n, 4))); return m; }; // each lost try leaves the bridge boss a bit more worn out
 const chunks = new Map();
 export function chunk(cx, cy) {
   const k = cx + ',' + cy;
@@ -105,7 +106,7 @@ export class Field {
     }
     if (F.starter && !F.bridge && S.y < 26.8 * T && S.y > 21 * T) {
       this.stick = null; S.y = 27 * T; S.dir = 'up'; this.shakeT = 0.6; sfx('stone');
-      a.say('Mudgeon', ['Clomp. Clomp. Clomp. All day. On MY roof.', 'Ninety years I slept under this bridge. Then a bell. Then rain. Now YOU.'], () => a.say('', [{ t: 'Mudgeon fills the whole bridge. Get past it?', pick: [['Stand your ground', () => { S.seen.mudgeon = 1; a.store(); a.go('fight', { field: 'bridge', foes: [makeKin('mudgeon', 5)], wild: false, boss: true }); sfx('umbrella'); }], ['Back away slowly', () => { S.y = 28.4 * T; S.dir = 'down'; }]] }]));
+      a.say('Mudgeon', ['Clomp. Clomp. Clomp. All day. On MY roof.', F.tired ? 'You AGAIN? I haven\'t even caught my breath from last time.' : 'Ninety years I slept under this bridge. Then a bell. Then rain. Now YOU.'], () => a.say('', [{ t: 'Mudgeon fills the whole bridge. Get past it?', pick: [['Stand your ground', () => { S.seen.mudgeon = 1; a.store(); a.go('fight', { field: 'bridge', foes: [tired(makeKin('mudgeon', 5), F.tired)], wild: false, boss: true }); sfx('umbrella'); }], ['Back away slowly', () => { S.y = 28.4 * T; S.dir = 'down'; }]] }]));
     }
   }
   findNear() {
