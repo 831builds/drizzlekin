@@ -11,7 +11,7 @@ const standalone = navigator.standalone === true || ['standalone', 'fullscreen']
 const canFull = !!(root.requestFullscreen || root.webkitRequestFullscreen) && !(ios && /iPhone|iPod/.test(ua)), isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 const enter = () => { try { const r = (root.requestFullscreen || root.webkitRequestFullscreen).call(root, { navigationUI: 'hide' }); r?.then?.(() => screen.orientation?.lock?.('portrait').catch(() => {})).catch(() => {}); } catch { /* not allowed here */ } };
 const env = {
-  ios, android, standalone, canFull, isFull, fullscreen: () => { if (canFull && touch && !isFull() && !standalone) enter(); },
+  ios, android, touch, standalone, canFull, isFull, fullscreen: () => { if (canFull && touch && !isFull() && !standalone) enter(); },
   toggleFull: () => { if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else enter(); },
 };
 const app = new App(cv, env);

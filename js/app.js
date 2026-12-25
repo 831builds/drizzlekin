@@ -11,6 +11,7 @@ const BTN = {
   gold: ['#4a300c', '#b07c1c', '#e8b23a', '#ffe08a'], plum: ['#241232', '#54346c', '#7a4e94', '#aa80c4'], ember: ['#3c140c', '#97361a', '#d8602a', '#ffa45c'], moss: ['#14281a', '#33622f', '#528c3e', '#8cc45c'], stone: ['#2a2420', '#6a5a46', '#94805f', '#c8b48c'], storm: ['#121e3c', '#2c4c86', '#4474b4', '#84b4e4'], plain: ['#26262a', '#5c5a58', '#86827a', '#bcb6a8'],
 };
 const ICON = {
+  full: ['###...###', '#.......#', '#.......#', '.........', '.........', '.........', '#.......#', '#.......#', '###...###'],
   map: ['..#...#..', '.##...##.', '#.##.##.#', '#..###..#', '#..#.#..#', '#..#.#..#', '#.##.##.#', '##.....##', '#.......#'], pack: ['...###...', '..#...#..', '.#######.', '#########', '#..###..#', '#########', '#########', '#########', '.#######.'],
   move: ['....#....', '...###...', '....#....', '.#..#..#.', '#########', '.#..#..#.', '....#....', '...###...', '....#....'], swap: ['..#......', '.########', '..#......', '.........', '......#..', '########.', '......#..', '.........', '.........'],
   stone: ['.........', '..####...', '.######..', '#..#####.', '#.#######', '#########', '.########', '..######.', '.........'], guard: ['#########', '#...#...#', '#...#...#', '#########', '#...#...#', '.#..#..#.', '.#..#..#.', '..#.#.#..', '...###...'],
@@ -149,6 +150,7 @@ export class App {
     if (this.state && this.name !== 'title') { this.state.time += dt; this.sinceSave += dt; if (this.sinceSave >= 120) this.store(); } // online saves will use this same step
     if (!this.modal() && !(this.fade && this.fade.how === 'umbrella')) this.scene?.update?.(dt); else this.scene?.idle?.(dt);
     this.scene?.draw?.(g, dt);
+    if (this.env.touch && this.env.canFull && !this.env.standalone && !this.env.isFull() && this.name !== 'title' && this.name !== 'intro') this.button('full', this.W - 29, this.name === 'fight' ? this.viewH - 25 : this.safeT + 34, 26, this.name === 'fight' ? 22 : 24, { icon: 'full', color: 'slate' }, () => this.env.fullscreen());
     if (this.talk) { this.hot = []; this.drawTalk(dt); }
     if (this.over) { if (!this.over.seen) { this.over.seen = 1; this.toast = null; } this.hot = []; this.over.draw(g, dt); }
     if (this.toast) { const q = this.toast; q.t -= dt; const w = textW(q.msg) + 16, y = this.safeT + (this.over ? 8 : 34); slab(g, (this.W - w) / 2, y, w, 16, INK, 2); slab(g, (this.W - w) / 2 + 1, y + 1, w - 2, 14, '#2c4252', 2); text(g, q.msg, this.W / 2, y + 5, CREAM, { align: 0.5 }); if (q.t <= 0) this.toast = null; }
