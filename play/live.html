@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>Live check</title><pre id="o">working</pre><script type="module">
+// Runs the game's real connection code against the real database, with three separate guests and one stranger, then cleans up after itself.
+import { parseSettings } from './js/online.js'; import { Net, newRoom, roomOf, denied } from './js/net.js'; const V = '13.5.1', at = n => `https://www.gstatic.com/firebasejs/${V}/firebase-${n}.js`;
+const o = document.getElementById('o'), out = [], say = (n, v) => { out.push((v ? 'ok    ' : 'FAIL  ') + n); o.textContent = out.join('\n'); }, wait = ms => new Promise(r => setTimeout(r, ms)), until = async (f, ms = 12000) => { const t = Date.now(); while (Date.now() - t < ms) { if (f()) return true; await wait(50); } return false; };
+try {
+  const cfg = parseSettings(await (await fetch('firebase-settings.txt?t=' + Date.now(), { cache: 'no-store' })).text()); say('settings are readable, and only the needed ones are used', cfg && !('measurementId' in cfg));
+  const [A, U, D] = await Promise.all([import(at('app')), import(at('auth')), import(at('database'))]); let k = 0;
+  const guest = async () => { const m = {}, n = new Net({ ...D, signInAnonymously: U.signInAnonymously, initializeApp: c => A.initializeApp(c, 'g' + k++), getAuth: a => U.initializeAuth(a, { persistence: U.inMemoryPersistence }) }, { store: { get: q => m[q] || null, set: (q, v) => { m[q] = v; } } }); await n.start(cfg); return n; };
+  const a = await guest(), b = await guest(), c = await guest(); say('three guests signed in, each a different one', new Set([a.uid, b.uid, c.uid]).size === 3);
+  const rooms = [newRoom(), await roomOf('live check ' + newRoom())];
+  for (const [i, room] of rooms.entries()) {
+    const L = i ? 'own code: ' : 'private link: '; await a.open(room); await b.open(room); say(L + 'both sat down', a.slot !== b.slot);
+    a.hello({ name: 'One' }); b.hello({ name: 'Two' }); let e = null; b.on.emote = q => { e = q; }; const pos = { x: 100, y: 100, d: 'right', w: 1, a: 'home' }, tk = setInterval(() => { pos.x += 1; a.tick(pos); b.tick({ x: 50, y: 60, d: 'down', w: 0, a: 'home' }); if (c.code) c.tick(pos); }, 16);
+    say(L + 'they see each other', await until(() => a.state === 'here' && b.state === 'here' && b.mate?.name === 'One')); await wait(2500); const p = b.partner(); say(L + `sees the other one walking (${p && Math.round(pos.x - p.x)} steps behind, ping ${a.stat.ping} ms)`, p && p.x > 130); a.emote(5); say(L + 'emote arrives', await until(() => e === 5));
+    let full = ''; try { await wait(3100); await c.open(room); } catch (x) { full = x.message; } say(L + 'third player is turned away', full === 'full'); let no = 0; for (const q of [`rooms/${room}`, `rooms/${room}/at`, `saves/${room}/a`, 'rooms']) try { await D.get(c.r(q)); } catch (x) { if (denied(x)) no++; } say(L + 'a stranger can\'t read the room, the saves or a list of rooms', no === 4);
+    let w = 0; for (const [q, v] of [[`rooms/${room}/at/a`, 'x'], [`saves/${room}/a/d`, 'x'], [`rooms/${room}/seat/a`, c.uid]]) try { await D.set(c.r(q), v); } catch (x) { if (denied(x)) w++; } say(L + 'a stranger can\'t change it either', w === 3);
+    await a.save('{"t":1}'); say(L + 'online save comes back', (await a.load())?.d === '{"t":1}'); clearInterval(tk); await wait(300);
+    // clean up: saves and small notes go now, then both leave
+    for (const n of [a, b]) { await D.set(n.r(`saves/${room}/${n.slot}`), null).catch(() => {}); }
+    const S = [a.slot, b.slot]; a.leave(); b.leave(); await wait(3100);
+  }
+  say('finished', true); window.rooms = rooms; document.title = 'done';
+} catch (e) { say('stopped: ' + (e?.code || e?.message || e), false); document.title = 'done'; }
+</script>

@@ -1,7 +1,8 @@
 // Saving. For now a save lives on this phone. An online store can be added behind the same two functions.
+const who = new URLSearchParams(globalThis.location?.search || '').get('who'), mem = {}, pretend = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; }, removeItem: k => { delete mem[k]; } }; // ?who= is only for testing two players in one browser
 const KEY = 'drizzlekin.main.v1', OLD = KEY + '.before', SET = 'drizzlekin.settings';
 export const store = { get: k => { try { return JSON.parse(box().getItem('drizzlekin.main.' + k)); } catch { return null; } }, set: (k, v) => { try { box().setItem('drizzlekin.main.' + k, JSON.stringify(v)); } catch { /* private window */ } } };
-const box = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+const box = () => { try { return who ? pretend : globalThis.localStorage || null; } catch { return null; } };
 export function write(state) {
   try {
     const s = box(), next = JSON.stringify({ v: 1, at: Date.now(), state });

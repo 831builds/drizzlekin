@@ -7,8 +7,9 @@ export function parseSettings(t) { // reads the block however it was pasted: wit
   o.databaseURL ||= `https://${o.projectId}-default-rtdb.firebaseio.com`; o.databaseURL = o.databaseURL.replace(/\/+$/, '');
   return /^https:\/\/[\w.-]+\.(firebaseio\.com|firebasedatabase\.app)$/.test(o.databaseURL) ? o : null;
 }
+const who = () => new URLSearchParams(globalThis.location?.search || '').get('who'); // only for testing: two players side by side in one browser
 export async function online() {
   const r = await fetch('firebase-settings.txt?t=' + Date.now(), { cache: 'no-store' }), cfg = r.ok ? parseSettings(await r.text()) : null; if (!cfg) return null;
   const [A, U, D] = await Promise.all([import(at('app')), import(at('auth')), import(at('database'))]);
-  return { cfg, fb: { ...D, signInAnonymously: U.signInAnonymously, initializeApp: A.initializeApp, getAuth: app => U.initializeAuth(app, { persistence: [U.indexedDBLocalPersistence, U.browserLocalPersistence] }) } };
+  return { cfg, fb: { ...D, signInAnonymously: U.signInAnonymously, initializeApp: A.initializeApp, getAuth: app => U.initializeAuth(app, { persistence: who() ? [U.inMemoryPersistence] : [U.indexedDBLocalPersistence, U.browserLocalPersistence] }) } };
 }
