@@ -80,7 +80,7 @@ export class Tale {
   }
   nag(t) { const a = this.app; if (a.time - (this.nagT || -9) < 5) return; this.nagT = a.time; a.tell(t, 3); }
   needBoth() { if (!this.alone) return false; const a = this.app; if (a.time - (this.bothT || -99) > 25) { this.bothT = a.time; this.say(W.NOSOLO(this.T.name)); } return true; }
-  big(id, then) { if (this.needBoth()) return; this.app.scene.stick = null; if (this.full) this.T.tell(id, async () => { if (id === 'wake') await this.step('wake'); if (id === 'rent') await this.step('rent'); then?.(); }); else this.app.say('', this.scene(id), () => { if (id === 'wake' || id === 'rent') this.step(id); then?.(); }); }
+  big(id, then) { if (this.app.name !== 'field' || this.needBoth()) return; this.app.scene.stick = null; if (this.full) this.T.tell(id, async () => { if (id === 'wake') await this.step('wake'); if (id === 'rent') await this.step('rent'); then?.(); }); else this.app.say('', this.scene(id), () => { if (id === 'wake' || id === 'rent') this.step(id); then?.(); }); }
   ready(id, text, boss) { // asks before a big fight, and asks the other one too
     if (this.needBoth()) return; const a = this.app; a.scene.stick = null; this.backed = 1;
     const go = () => { if (id === 'wired' && !this.S.tips.wired) this.big('alley', () => { this.S.tips.wired = 1; this.fight(id); }); else this.fight(id); };
@@ -105,10 +105,11 @@ export class Tale {
   // --- fights ---
   setup(def) { const S = this.S; return { field: def.field, team: S.team, foes: def.foes, seed: (Math.random() * 1e9) | 0, wild: !!def.wild, stones: S.stones, boss: !!def.boss, bag: S.items, perk: S.bg }; }
   async start(def, info, claim) { // claim: the name this fight goes by in the room, so only one of us can start it
-    const a = this.app, S = this.S; if (this.busy || !S.team.some(m => m.hp > 0)) return; this.busy = true; a.scene.stick = null; info.foes = def.foes.map(f => f.kind); for (const f of def.foes) S.seen[f.kind] ||= 1;
+    const a = this.app, S = this.S; if (a.name !== 'field' || a.fade) return; // already on the way into one if (this.busy || !S.team.some(m => m.hp > 0)) return; this.busy = true; a.scene.stick = null; info.foes = def.foes.map(f => f.kind); for (const f of def.foes) S.seen[f.kind] ||= 1;
     try {
       let F, by = 'a'; if (!this.room) F = new SoloFight(this.setup(def)); else {
-        const N = this.T.net, id = newId(); by = N.slot; if (!await N.claimWild(claim, id)) { this.busy = false; const w = N.wild[claim]; if (info.story && w && w.by !== N.slot) this.T.pending = { id: w.f, key: claim, t: a.time }; else a.tell(`${this.T.name} got there first`); return; }
+        const N = this.T.net, id = newId(), had = N.wild[claim]; if (info.story && had && had.by !== N.slot && this.T.mode === '!' && N.serverNow() - had.t < 900000) { this.busy = false; return this.enter({ id: had.f, key: claim }); } // they've already started this one, so join it instead of starting a second
+        by = N.slot; if (!await N.claimWild(claim, id)) { this.busy = false; const w = N.wild[claim]; if (info.story && w && w.by !== N.slot) this.T.pending = { id: w.f, key: claim, t: a.time }; else a.tell(`${this.T.name} got there first`); return; }
         if (S.lastFight && S.lastFight !== id) N.fb.remove(N.room('fight/' + S.lastFight)).catch(() => {}); S.lastFight = id; F = await SharedFight.begin(N, id, this.setup(def));
       }
       sfx('alert'); a.go('fight', { F, by, info: { ...info, lead: true, both: info.story && this.full } }); setTimeout(() => { this.busy = false; }, 600);
@@ -117,7 +118,7 @@ export class Tale {
   fight(id) { if (this.needBoth()) return; const d = FIGHTS[id]; return this.start({ ...d, foes: d.foes() }, { story: id, boss: d.boss, song: d.song, log: d.log, first: d.first && !this.S.tips.fight }, 's_' + id); }
   wild(w) { return this.start({ field: w.field, foes: [makeKin(w.kind, w.lv)], wild: true }, { wildId: w.id, first: !this.S.tips.fight }, w.id); }
   async enter(p) { // the other one is in a fight: get in there. p: { id, key }
-    const a = this.app, N = this.T.net, S = this.S; if (this.busy || !S.team.some(m => m.hp > 0)) return; this.busy = true;
+    const a = this.app, N = this.T.net, S = this.S; if (a.name !== 'field' || a.fade) { this.T.pending ||= p; return; } if (this.busy || !S.team.some(m => m.hp > 0)) return; this.busy = true;
     try {
       const F = new SharedFight(N, p.id); await F.listen(); const story = p.key.startsWith('s_') ? p.key.slice(2) : null, d = FIGHTS[story];
       if (F.s.over || (F.s.who.length > 1 && !F.s.who.includes(N.slot)) || (F.s.who.length > 1 && !story)) { F.close(); this.busy = false; if (!story) a.tell('That one\'s over already'); return; }

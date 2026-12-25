@@ -21,7 +21,7 @@ const WHY = { strong: 'Strong!', weak: 'Weak', high: 'High ground', low: 'From b
 export class Fight {
   constructor(app) { this.app = app; this.tiles = new Map(); this.t = 0; }
   enter(o) { // o: { F, by, info: { id, boss, wildId, story, first, both, mate } }
-    this.F = o.F; this.by = o.by || 'a'; this.info = o.info || {}; this.draft = null; this.sent = null; this.sending = false; this.bagging = false; this.left = false; this.enterT = 0;
+    if (this.F && this.F !== o.F) { this.F.on = {}; this.F.close(); } this.F = o.F; this.by = o.by || 'a'; this.info = o.info || {}; this.draft = null; this.sent = null; this.sending = false; this.bagging = false; this.left = false; this.enterT = 0;
     this.F.on = { play: (ev, s, en) => this.got(ev, s, en) }; this.begin(); this.app.state.fights++; this.snap(); if (this.F.s.over) this.finish();
   }
   get b() { return this.draft?.s || this.F.s; }
