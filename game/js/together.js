@@ -4,7 +4,7 @@ import { Net, readLink, newRoom, roomOf, settle } from './net.js';
 import { person } from './people.js';
 import { wrapUp } from './save.js';
 export const cleanName = t => String(t || '').replace(/[^A-Za-z0-9 .'-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
-export const BUILD = 3; // goes up with every release. Both phones have to be on the same one to play together
+export const BUILD = 4; // goes up with every release. Both phones have to be on the same one to play together
 const ME = 'me', IT = 'mate';
 
 export class Together {

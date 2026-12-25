@@ -93,9 +93,9 @@ export class Tale {
     openPick(this.app, k => this.choose(k));
   }
   async choose(k, note) {
-    const o = k === 'kindlaze' ? 'penillon' : 'kindlaze', a = this.app; this.busy = true; let got = k;
-    if (this.room) { try { if (!await this.T.net.mark('pick_' + k)) { got = o; note = W.PICKTEXT.taken(this.T.name); await this.T.net.mark('pick_' + o); } } catch { this.busy = false; return a.tell('No signal. Try again.'); } this.S.flags['pick_' + got] = 1; } else { this.S.flags.pick_kindlaze = this.S.flags.pick_penillon = 1; }
-    this.join(makeKin(got, 4)); if (!this.room) this.join(makeKin(o, 4)); this.S.stones = Math.max(this.S.stones, 1); sfx('catch'); a.over = null; a.store(); this.busy = false;
+    if (this.choosing || this.S.team.length || this.S.box.length) return; this.choosing = true; const o = k === 'kindlaze' ? 'penillon' : 'kindlaze', a = this.app; this.busy = true; let got = k; // a second tap while the first is on its way does nothing
+    if (this.room) { try { if (!await this.T.net.mark('pick_' + k)) { got = o; note = W.PICKTEXT.taken(this.T.name); await this.T.net.mark('pick_' + o); } } catch { this.busy = this.choosing = false; return a.tell('No signal. Try again.'); } this.S.flags['pick_' + got] = 1; } else { this.S.flags.pick_kindlaze = this.S.flags.pick_penillon = 1; }
+    if (!this.S.team.length) this.join(makeKin(got, 4)); if (!this.room) this.join(makeKin(o, 4)); this.S.stones = Math.max(this.S.stones, 1); sfx('catch'); a.over = null; a.store(); this.busy = this.choosing = false;
     this.say([note || `${KIN[got].name} is with you now.`, ...(this.room ? [] : [W.PICKTEXT.both])]);
   }
   // --- the vote ---
@@ -105,7 +105,8 @@ export class Tale {
   // --- fights ---
   setup(def) { const S = this.S; return { field: def.field, team: S.team, foes: def.foes, seed: (Math.random() * 1e9) | 0, wild: !!def.wild, stones: S.stones, boss: !!def.boss, bag: S.items, perk: S.bg }; }
   async start(def, info, claim) { // claim: the name this fight goes by in the room, so only one of us can start it
-    const a = this.app, S = this.S; if (a.name !== 'field' || a.fade) return; // already on the way into one if (this.busy || !S.team.some(m => m.hp > 0)) return; this.busy = true; a.scene.stick = null; info.foes = def.foes.map(f => f.kind); for (const f of def.foes) S.seen[f.kind] ||= 1;
+    const a = this.app, S = this.S; if (a.name !== 'field' || a.fade) return; // already on the way into one
+    if (this.busy || !S.team.some(m => m.hp > 0)) return; this.busy = true; a.scene.stick = null; info.foes = def.foes.map(f => f.kind); for (const f of def.foes) S.seen[f.kind] ||= 1;
     try {
       let F, by = 'a'; if (!this.room) F = new SoloFight(this.setup(def)); else {
         const N = this.T.net, id = newId(), had = N.wild[claim]; if (info.story && had && had.by !== N.slot && this.T.mode === '!' && N.serverNow() - had.t < 900000) { this.busy = false; return this.enter({ id: had.f, key: claim }); } // they've already started this one, so join it instead of starting a second
