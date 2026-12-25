@@ -41,7 +41,7 @@ export const pack = p => [Math.round(p.x), Math.round(p.y), DIRS.indexOf(p.d), p
 export const unpack = s => { const v = String(s).split(','); return v.length === 6 && [0, 1, 5].every(i => Number.isFinite(+v[i])) ? { x: +v[0], y: +v[1], d: DIRS[+v[2]] || 'down', w: +v[3], a: v[4], t: +v[5] / 1000 } : null; };
 
 export class Net {
-  constructor(fb, o = {}) { this.fb = fb; this.store = o.store || { get: () => null, set() {} }; this.now = o.now || (() => performance.now() / 1000); this.on = {}; this.code = null; this.slot = null; this.online = false; this.offs = []; this.story = {}; this.wild = {}; this.stat = { sent: 0, dropped: 0, ping: null, resets: 0 }; }
+  constructor(fb, o = {}) { this.fb = fb; this.store = o.store || { room: () => null, sat() {} }; this.now = o.now || (() => performance.now() / 1000); this.on = {}; this.code = null; this.slot = null; this.online = false; this.offs = []; this.story = {}; this.wild = {}; this.stat = { sent: 0, dropped: 0, ping: null, resets: 0 }; }
   say(k, ...v) { this.on[k]?.(...v); }
   get other() { return this.slot === 'a' ? 'b' : 'a'; }
   serverNow() { return Date.now() + (this.skew || 0); }
@@ -61,7 +61,7 @@ export class Net {
   async open(id, mine) { // sits down by itself: the seat this phone had, or a free one
     await this.knock(id); const seats = async () => (await this.fb.get(this.r(`rooms/${id}/seat`))).val() || {}; let s = await seats();
     const had = ['a', 'b'].find(k => s[k] === this.uid); if (had) return this.sit(id, had);
-    mine ||= this.store.get('room'); if (mine && mine.code === id && mine.key) { try { await this.fb.set(this.r(`claims/${id}/${mine.slot}/${this.uid}`), mine.key); if (await this.take(id, mine.slot)) return this.sit(id, mine.slot, mine.key); } catch (e) { if (!denied(e)) throw e; } }
+    mine ||= this.store.room(id); if (mine && mine.code === id && mine.key) { try { await this.fb.set(this.r(`claims/${id}/${mine.slot}/${this.uid}`), mine.key); if (await this.take(id, mine.slot)) return this.sit(id, mine.slot, mine.key); } catch (e) { if (!denied(e)) throw e; } }
     for (let i = 0; i < 3; i++) { const k = ['a', 'b'].find(q => !s[q]); if (!k) break; if (await this.take(id, k)) return this.sit(id, k); s = await seats(); }
     throw new Error('full');
   }
@@ -69,7 +69,7 @@ export class Net {
   async freeSeat() { try { await this.fb.set(this.room('seat/' + this.other), null); return true; } catch (e) { if (denied(e)) return false; throw e; } } // for a partner with a new phone; only while the old one is off
   async sit(code, slot, key) {
     this.leave(); this.code = code; this.slot = slot;
-    const old = this.store.get('room'); this.key = key || (old?.code === code && old.slot === slot && old.key) || rand(12); this.store.set('room', { code, slot, key: this.key }); // the private way back in, for this phone only
+    const old = this.store.room(code); this.key = key || (old?.code === code && old.slot === slot && old.key) || rand(12); this.store.sat({ code, slot, key: this.key }); // the private way back in, for this phone only
     await this.fb.set(this.r(`keys/${code}/${slot}`), this.key); this.track = new Track(); this.seen = null; this.state = 'none'; this.mate = null; this.emoSeen = null; const o = this.other, F = this.fb;
     const w = (p, f) => this.offs.push(F.onValue(this.room(p), s => f(s.val()), () => this.say('kicked')));
     w('seat', v => { const had = this.full; this.full = !!v?.[o]; if (v?.[slot] !== this.uid) return this.say('kicked'); if (this.full && !had) this.say('mate', 'seated'); });
@@ -83,7 +83,7 @@ export class Net {
     w('ask/' + o, v => { let q = null; try { q = JSON.parse(v); } catch { /* none */ } if (q && q.id !== this.askSeen) { this.askSeen = q.id; if (this.serverNow() - q.t < 30000) this.say('ask', q); } }); w('ans/' + o, v => { const [id, y] = String(v || '').split(','); if (id && id === this.asked) { this.asked = null; this.say('answer', id, y === '1'); } });
     if (this.online) await this.arrive(); return { code, slot };
   }
-  leave() { this.offs.forEach(f => f()); this.offs = []; if (this.code) { try { this.fb.set(this.room('on/' + this.slot), 0).catch(() => {}); } catch { /* gone */ } } this.code = this.slot = null; this.story = {}; this.told = null; this.full = false; }
+  leave() { this.offs.forEach(f => f()); this.offs = []; if (this.code) { try { this.fb.set(this.room('on/' + this.slot), 0).catch(() => {}); } catch { /* gone */ } } this.code = this.slot = null; this.story = {}; this.told = null; this.full = false; this.wild = {}; this.votes = {}; this.mate = null; this.asked = null; this.sentPos = null; this.state = 'none'; this.track = null; }
   async arrive() { // also after every lost connection
     const F = this.fb, on = this.room('on/' + this.slot);
     try { await F.onDisconnect(on).set(0); this.beatOut = null; this.nextBeat = 0; this.dirty = true; if (this.info) await F.set(this.room('me/' + this.slot), JSON.stringify(this.info)); this.tick(); } catch { /* the next connection tries again */ }

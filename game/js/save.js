@@ -19,6 +19,6 @@ export function write(state, s = mine()) {
   } catch { return false; }
 }
 export function read(slot = 'solo', s = mine()) { for (const k of ['', '.before', ...Array.from({ length: VERSION - 1 }, (_, i) => '.v' + (VERSION - 1 - i))]) { try { const d = upgrade(JSON.parse(s.getItem(KEY + slot + k))); if (d) return d; } catch { /* try the older one */ } } return null; }
-export function clear(slot = 'solo', s = mine()) { try { s.removeItem(KEY + slot); s.removeItem(KEY + slot + '.before'); } catch { /* nothing to clear */ } }
+export function clear(slot = 'solo', s = mine()) { try { for (const k of ['', '.before', ...Array.from({ length: VERSION }, (_, i) => '.v' + i)]) s.removeItem(KEY + slot + k); } catch { /* nothing to clear */ } }
 export function settings() { try { return JSON.parse(mine().getItem(SET)) || {}; } catch { return {}; } }
 export function saveSettings(s) { try { mine().setItem(SET, JSON.stringify(s)); } catch { /* fine without */ } }

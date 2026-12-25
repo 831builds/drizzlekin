@@ -4,7 +4,7 @@ import { Net, readLink, newRoom, roomOf, settle } from './net.js';
 import { person } from './people.js';
 import { wrapUp } from './save.js';
 export const cleanName = t => String(t || '').replace(/[^A-Za-z0-9 .'-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
-export const BUILD = 2; // goes up with every release. Both phones have to be on the same one to play together
+export const BUILD = 3; // goes up with every release. Both phones have to be on the same one to play together
 const ME = 'me', IT = 'mate';
 
 export class Together {
@@ -12,7 +12,7 @@ export class Together {
     this.app = app; this.o = o; this.phase = 'off'; this.note = ''; this.back = null; this.lead = null; this.watch = null; this.stepT = 0; app.together = this;
     app.emotes.send = (ch, i) => this.net?.emote(i);
   }
-  get me() { const S = this.app.state; return S && S.slot !== 'solo' ? S : null; } // my side of the shared game, or nothing while I play alone
+  get me() { const S = this.app.state; return S && this.net?.code && S.slot === this.net.code ? S : null; } // my side of the shared game, or nothing while I play alone
   get here() { return this.phase === 'in' && this.net.state === 'here' && !!this.p && this.p.a !== 'lobby'; } // on, and past the front page
   get area() { return (this.p?.a || '').replace(/[!?]$/, ''); }
   get mode() { return /[!?]$/.exec(this.p?.a || '')?.[0] || ''; }
@@ -22,25 +22,27 @@ export class Together {
     if (['load', 'ready', 'in'].includes(this.phase)) return; this.phase = 'load'; this.note = 'Connecting...';
     try {
       const c = await this.o.connect(); if (!c) { this.phase = 'none'; this.note = 'Playing together isn\'t set up yet.'; return; }
-      this.net = new Net(c.fb, { store: this.o.store }); this.hook(); await this.net.start(c.cfg, c.emu); this.phase = 'ready'; this.note = '';
-      const l = readLink(this.o.link?.get()), was = this.o.store.get('room'); if (l) await this.sit(l.code, l.key ? l : null); else if (was) await this.sit(was.code);
+      this.net = new Net(c.fb, { store: this.o.slots }); this.hook(); await this.net.start(c.cfg, c.emu); this.phase = 'ready'; this.note = '';
+this.o.ready?.(readLink(this.o.link?.get()));
     } catch (e) { this.fail(e); }
   }
   fail(e) {
     const m = String(e?.code || e?.message || e); this.why = m; this.phase = this.net?.uid ? 'ready' : 'bad';
     this.note = m === 'full' ? 'That room is full. Two phones are in it already.' : m === 'short' ? 'Use at least 6 letters or numbers.' : /permission.denied/i.test(m) ? 'The database said no. The rules may be missing.' : /configuration.not.found|admin.restricted|operation.not.allowed/i.test(m) ? 'Guest sign-in is off in Firebase.' : /api.key/i.test(m) ? 'The pasted settings don\'t look right.' : 'No connection. Check your signal and try again.';
   }
-  async sit(code, mine) { this.phase = 'load'; this.note = 'Joining...'; try { await this.net.open(code, mine); this.phase = 'in'; this.note = ''; this.o.link?.set?.(`${code}-${this.net.slot}-${this.net.key}`); this.hello(); return true; } catch (e) { this.fail(e); return false; } }
+  async sit(code, mine) { if (this.phase === 'in' && this.net.code === code) return true; this.leave(); this.phase = 'load'; this.note = 'Joining...'; try { await this.net.open(code, mine); this.phase = 'in'; this.note = ''; this.o.link?.set?.(`${code}-${this.net.slot}-${this.net.key}`); this.hello(); return true; } catch (e) { this.fail(e); return false; } }
+  leave() { // back to the front page with nobody in it, before another game is opened
+    clearTimeout(this.saveLater); if (this.net?.code) this.net.leave(); if (this.phase === 'in') this.phase = 'ready'; Object.assign(this, { back: null, lead: null, watch: null, pending: null, p: null, asked: null, joined: null, was: null, later: null, savedT: 0, note: '', warned: 0 });
+  }
   make() { return this.sit(newRoom()); }
   async code(t) { const id = await roomOf(t); if (!id) return this.fail(new Error('short')); return this.sit(id); }
-  paste(t) { const l = readLink(t); if (!l) { this.note = 'That isn\'t one of our links.'; return; } return this.sit(l.code, l.key ? l : null); }
   hello() { const w = this.o.who?.() || this.me; if (w && this.phase === 'in') this.net.hello({ name: w.name || '', coat: w.coat || 'yellow', bg: w.bg || 'fish', look: w.look || {}, v: BUILD }); }
   hook() {
     const n = this.net, a = this.app;
     n.on.wild = w => { const a2 = this.app; if (!this.me || a2.name === 'start') return; for (const k in w) if (k.startsWith('s_') && w[k].by !== n.slot && w[k].f !== this.joined && n.serverNow() - w[k].t < 60000 && !a2.tale.done(k.slice(2))) { this.joined = w[k].f; this.pending = { id: w[k].f, key: k, t: a2.time }; } };
-    n.on.mate = s => { if (s === 'info' && n.mate && this.me && a.name !== 'start') { const v = n.mate.v || 0; if (v > BUILD && !this.warned) { this.warned = 1; this.o.old?.(); } else if (v < BUILD) a.tell(`${this.name} needs to reload the page`, 5); } if (s === 'here' && this.was !== 'here') { if (this.me && a.name !== 'start') { a.tell(`${this.name} is here`); sfx('alert'); } } else if (s === 'away' && this.was === 'here') { if (a.name !== 'start') a.tell(`${this.name} went away`); if (this.watch) this.goBack('The talk broke off. Back to where you were.'); if (this.lead?.wait) this.lead.go(); } if (s === 'here' || s === 'away') this.was = s; };
+    n.on.mate = s => { if (s === 'info') this.o.slots?.mate(n.code, n.mate?.name); if (s === 'info' && n.mate && this.me && a.name !== 'start') { const v = n.mate.v || 0; if (v > BUILD && !this.warned) { this.warned = 1; this.o.old?.(); } else if (v < BUILD) a.tell(`${this.name} needs to reload the page`, 5); } if (s === 'here' && this.was !== 'here') { if (this.me && a.name !== 'start') { a.tell(`${this.name} is here`); sfx('alert'); } } else if (s === 'away' && this.was === 'here') { if (a.name !== 'start') a.tell(`${this.name} went away`); if (this.watch) this.goBack('The talk broke off. Back to where you were.'); if (this.lead?.wait) this.lead.go(); } if (s === 'here' || s === 'away') this.was = s; };
     n.on.emote = i => a.emotes.show(IT, a.emotes.list[i]);
-    n.on.kicked = () => { if (this.phase !== 'in') return; n.leave(); this.phase = 'ready'; this.note = 'Your seat is in use in another window.'; this.lost = true; };
+    n.on.kicked = () => { if (this.phase !== 'in') return; const live = this.me && a.name !== 'start'; if (live) a.store(); this.leave(); this.note = 'That game is open in another window.'; if (live) { a.talk = a.over = null; a.go('start', null, 'dark'); } };
     n.on.talk = v => this.follow(v); n.on.ack = id => { if (this.lead?.wait && id === this.lead.id) this.lead.go(); };
     n.on.ask = q => this.invited(q); n.on.answer = (id, y) => { const f = this.asked; if (f?.id === id) { this.asked = null; f.then(y); } };
     n.on.story = (k, v) => { if (v.by !== n.slot && this.me && v.v && this.me.recap?.[k] === undefined) { (this.me.recap ||= {})[k] = 1; if (n.serverNow() - v.at < 60000) a.tell(`${this.name}: ${v.v}`, 4); } this.o.story?.(k, v); };
@@ -72,7 +74,7 @@ export class Together {
     if (this.lead || this.watch) return; const me = this.lead = { id, wait: true, go: () => { if (!me.wait) return; me.wait = false; clearTimeout(me.stop); a.over = null; this.play(id, L, then, true); } };
     const busy = this.mode === '!'; a.over = { quiet: 1, close: () => {}, draw: g => { const s = busy ? `${this.name} is finishing a fight...` : `Bringing ${this.name} over...`, w = textW(s) + 20; slab(g, (a.W - w) / 2, a.viewH - 40, w, 20, INK); text(g, s, a.W / 2, a.viewH - 34, CREAM, { align: 0.5 }); a.panel(); } };
     if (!await this.net.lead(id, -1, `${Math.round(S.x)},${Math.round(S.y)},${S.area}`)) { if (this.lead === me) { this.lead = null; a.over = null; } return; } // they started one at the same instant, so watch theirs
-    if (!busy) me.stop = setTimeout(() => me.go(), 6000);
+    me.stop = setTimeout(() => me.go(), busy ? 30000 : 6000); // never wait forever for someone who's still fighting
   }
   play(id, L, then, lead) {
     const a = this.app; a.say(L[0].who || '', L, () => { this.lead = null; if (lead) this.net.endTalk(); then?.(); });
@@ -89,10 +91,11 @@ export class Together {
     }
     this.watch.i = v.i; if (this.watch.ready) this.show();
   }
+  catchUp() { const v = this.later; this.later = null; if (v && this.net.talk?.id === v.id && this.net.talk.by !== this.net.slot) this.follow({ ...this.net.talk, i: Math.max(-1, this.net.talk.i) }); } // a talk that started while this one was in a fight
   show() { const a = this.app, w = this.watch, L = w.L; if (w.i < 0) { a.talk = { L: [{ who: '', t: `${this.name} pulled you in for this...` }], i: 0, n: 0, watch: this.name }; return; } a.talk = { L, i: Math.min(w.i, L.length - 1), n: 0, watch: this.name }; }
   goBack(msg) { const a = this.app, S = a.state, b = this.back; this.watch = null; this.back = null; a.talk = null; a.talkEnd = a.time; if (b) a.fade = { t: 0, d: 0.45, how: 'dark', swap: () => { Object.assign(S, b); a.scenes.field.jumped?.(); if (msg) a.tell(msg, 3); } }; }
   // --- saves: on this phone every time, online at most every 15 seconds ---
-  async online(S) { if (this.phase !== 'in' || S.slot === 'solo') return; const t = Date.now(); if (t - (this.savedT || 0) < 15000) { clearTimeout(this.saveLater); this.saveLater = setTimeout(() => { if (this.app.state) this.online(this.safe(this.app.state)); }, 15200 - (t - this.savedT)); return; } this.savedT = t; try { await this.net.save(JSON.stringify(wrapUp(S))); this.savedOK = true; } catch { this.savedT = t - 10000; } }
+  async online(S) { if (this.phase !== 'in' || S.slot !== this.net.code) return; const t = Date.now(); if (t - (this.savedT || 0) < 15000) { clearTimeout(this.saveLater); this.saveLater = setTimeout(() => { if (this.app.state) this.online(this.safe(this.app.state)); }, 15200 - (t - this.savedT)); return; } this.savedT = t; try { await this.net.save(JSON.stringify(wrapUp(S))); this.savedOK = true; } catch { this.savedT = t - 10000; } }
   async best(slot, local, upgrade) { // the newer of this phone's save and the online one, by how long it was played
     try { const o = await Promise.race([this.net.load(), new Promise(r => setTimeout(r, 6000))]), d = o && upgrade(JSON.parse(o.d)); if (d?.newer) return d; if (d && !local?.newer && d.state.slot === slot && (!local || (d.state.time || 0) > (local.state.time || 0))) return d; } catch { /* no signal: the phone's own copy will do */ } return local;
   }

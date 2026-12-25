@@ -112,8 +112,8 @@ export class App {
     const ink = dark ? '#33241a' : CREAM, sh = dark ? null : c[0], ty = y + d;
     if (o.sel) { g.strokeStyle = GOLD; g.lineWidth = 1; g.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3); g.strokeRect(x + 2.5, y + 2.5, w - 5, h - 5); }
     if (o.icon) { const iw = o.label ? 9 : 9, ix = o.label && !o.stack ? x + 6 : x + (w - iw) / 2, iy = o.stack || o.sub ? ty + 4 : ty + (h - 9) / 2 - 1; icon(g, o.icon, ix, iy + 1, c[0]); icon(g, o.icon, ix, iy, ink); }
-    if (o.label) { const lx = o.icon && !o.stack ? x + 18 + (o.left ? 0 : (w - 24 - textW(o.label)) / 2) : x + w / 2; text(g, o.label, lx, o.stack ? ty + 15 : o.sub ? ty + 5 : ty + (h - 9) / 2, ink, { shadow: sh, align: o.icon && !o.stack ? 0 : 0.5 }); }
-    if (o.sub) text(g, o.sub, o.icon && !o.stack ? x + 6 : x + w / 2, ty + 17, dark ? '#7a6244' : '#f0e6d0', { align: o.icon && !o.stack ? 0 : 0.5 });
+    if (o.label) { const lx = o.icon && !o.stack ? x + 18 + (o.left ? 0 : (w - 24 - textW(o.label)) / 2) : x + w / 2; text(g, o.label, lx, o.stack ? ty + 15 : o.sub ? ty + Math.max(4, (h - 24) / 2) : ty + (h - 9) / 2, ink, { shadow: sh, align: o.icon && !o.stack ? 0 : 0.5 }); }
+    if (o.sub) text(g, o.sub, o.icon && !o.stack ? x + 6 : x + w / 2, ty + Math.max(4, (h - 24) / 2) + 12, dark ? '#7a6244' : '#f0e6d0', { align: o.icon && !o.stack ? 0 : 0.5 });
     if (o.off) { g.globalAlpha = 0.5; slab(g, x, y, w, h, '#16222c'); g.globalAlpha = 1; if (o.offText) { text(g, o.offText, x + w - 5, ty + 17, CREAM, { align: 1, outline: INK }); } }
     this.area(id, x, y, w, h, () => { if (o.off) { sfx('no'); o.why && this.tell(o.why); return; } if (!o.quiet) sfx('tap'); fn(); }, { main: o.main });
   }

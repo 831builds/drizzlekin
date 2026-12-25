@@ -31,7 +31,7 @@ export class Walk {
   blocked(x, y, hw, hh) { return blocked(this.A, this.done, x, y, hw, hh); }
   now() { const N = this.app.together?.net; return (this.app.tale.room ? N.serverNow() : Date.now()) / 1000; }
   enter(arg) {
-    const S = this.app.state; if (!S.x) [S.x, S.y] = AREAS.flat.spots[this.app.together?.net?.slot === 'b' && S.slot !== 'solo' ? 'start_b' : 'start_a'];
+    const S = this.app.state; if (!S.x) [S.x, S.y] = AREAS.flat.spots[this.app.together?.net?.slot === 'b' && a0(this.app) ? 'start_b' : 'start_a'];
     this.trail = []; this.stick = null; this.grace = 1.2; this.near = null; this.place = null; this.fishing = null; this.pal = null; this.t = 0; if (this.blocked(S.x, S.y)) this.unstick(); this.follow(1); this.warmUp(); arg?.after?.();
   }
   unstick() { const S = this.app.state; for (let r = 6; r < 140; r += 6) for (let i = 0; i < 12; i++) { const x = S.x + Math.cos(i * 0.5236) * r, y = S.y + Math.sin(i * 0.5236) * r; if (!this.blocked(x, y)) { S.x = x; S.y = y; return; } } }
@@ -63,7 +63,7 @@ export class Walk {
     } else this.step = 0;
     this.follow(Math.min(1, dt * 9)); const A = this.A; if (this.place !== A.id) { if (this.place || !S.tips['in_' + A.id]) this.banner = { n: A.name, t: 2.4 }; S.tips['in_' + A.id] = 1; this.place = A.id; music(A.song); }
     for (const e of A.exits) { const [x, y, w, h] = e.rect; if (S.x > x && S.x < x + w && S.y > y && S.y < y + h) return a.tale.exit(e, this); }
-    this.wilds(); if (a.fade) return; this.near = this.findNear(); const P = a.together?.pending; if (P && !a.modal()) { a.together.pending = null; if (a.time - P.t < 90) return a.tale.enter(P); } a.tale.events(this);
+    this.wilds(); if (a.fade) return; this.near = this.findNear(); if (a.together?.later && !a.modal()) return a.together.catchUp(); const P = a.together?.pending; if (P && !a.modal()) { a.together.pending = null; if (a.time - P.t < 90) return a.tale.enter(P); } a.tale.events(this);
   }
   idle(dt) { this.t += dt; }
   travel(e) { const a = this.app, S = a.state; if (a.fade) return; this.stick = null; sfx('door'); a.fade = { t: 0, d: 0.3, how: 'dark', swap: () => { S.area = e.to; [S.x, S.y] = AREAS[e.to].spots[e.spot]; S.dir = e.dir === 'up' ? 'up' : 'down'; this.jumped(); a.store(); } }; }
@@ -161,4 +161,5 @@ export class Walk {
     if (!S.flags.moved) { text(g, 'Drag to walk', 56, y0 + a.panelH - a.safeB - 13, DIM, { align: 0.5 }); this.o0 ||= [S.x, S.y]; if (Math.hypot(S.x - this.o0[0], S.y - this.o0[1]) > 40) S.flags.moved = 1; }
   }
 }
+const a0 = app => app.tale.room;
 const FINDS = new Set(['couch', 'plant', 'boxes', 'curbcouch', 'dumpster', 'bench', 'laundry', 'drain']);

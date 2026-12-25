@@ -24,7 +24,7 @@ export class Tale {
   constructor(app) { this.app = app; app.tale = this; this.busy = false; }
   get S() { return this.app.state; }
   get T() { return this.app.together; }
-  get room() { return this.S?.slot !== 'solo' && this.T?.phase === 'in'; }
+  get room() { return this.T?.phase === 'in' && !!this.S && this.S.slot === this.T.net.code; }
   get full() { return this.room && this.T.net.full; }
   get alone() { return this.full && !this.T.here; } // the other one has a seat but isn't playing right now
   done(k) { return !!this.S.flags[k]; }
@@ -61,7 +61,7 @@ export class Tale {
   seen(id) { if (this.S) this.S.tips[id === 'alley' ? 'wired' : id] = 1; } // watched it on the other one's phone
   // --- what happens where, looked at while walking ---
   events(G) {
-    if (this.busy || (this.stepping && this.app.time - this.stepping < 20)) return; const S = this.S, a = this.app, d = k => this.done(k), Z = AREAS[S.area].zones, inZ = z => z && S.x > z[0] && S.x < z[0] + z[2] && S.y > z[1] && S.y < z[1] + z[3];
+    if (this.busy || this.T?.lead || this.T?.watch || (this.stepping && this.app.time - this.stepping < 20)) return; const S = this.S, a = this.app, d = k => this.done(k), Z = AREAS[S.area].zones, inZ = z => z && S.x > z[0] && S.x < z[0] + z[2] && S.y > z[1] && S.y < z[1] + z[3];
     if (this.card) { this.card = false; return openCard(a); }
     if (d('pound') && !S.team.length && !S.box.length) return this.pick();
     if (d('qstill') && !d('still')) { if (!S.voted.still) return this.vote(); if (this.full && !this.tallying) this.tally(); }
@@ -84,7 +84,7 @@ export class Tale {
   ready(id, text, boss) { // asks before a big fight, and asks the other one too
     if (this.needBoth()) return; const a = this.app; a.scene.stick = null; this.backed = 1;
     const go = () => { if (id === 'wired' && !this.S.tips.wired) this.big('alley', () => { this.S.tips.wired = 1; this.fight(id); }); else this.fight(id); };
-    a.say('', [{ t: text, pick: [['Let\'s go', () => { if (!this.full) return go(); this.busy = true; this.T.invite('boss', id === 'wired' ? 'wants to go into the alley' : 'wants to fight Landroach', y => { this.busy = false; if (y === null) return; if (!y) return a.tell(`${this.T.name} said not now`); setTimeout(go, 900); }); setTimeout(() => { this.busy = false; }, 20000); }], ['Not yet', null]] }]);
+    a.say('', [{ t: text, pick: [['Let\'s go', () => { if (!this.full) return go(); this.busy = true; this.T.invite('boss', id === 'wired' ? 'wants to go into the alley' : 'wants to fight Landroach', y => { if (!y) { this.busy = false; if (y !== null) a.tell(`${this.T.name} said not now`); return; } setTimeout(() => { this.busy = false; go(); }, 900); }); const b = this.asking = {}; setTimeout(() => { if (this.asking === b && this.T.asked) { this.busy = false; this.T.asked = null; a.tell(`No answer from ${this.T.name}`); } }, 20000); }], ['Not yet', null]] }]);
   }
   // --- the two strays ---
   picked() { return !this.full || (this.done('pick_kindlaze') && this.done('pick_penillon')); }
