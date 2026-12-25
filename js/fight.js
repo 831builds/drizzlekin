@@ -172,7 +172,7 @@ export class Fight {
     g.save(); g.beginPath(); g.rect(0, 0, a.W, a.viewH); g.clip(); g.translate(sh, 0);
     this.back(g, look);
     fillWater(g, this.bx, this.by, b.w * BW, b.hgt * BH, Math.floor(this.t * 4), this.bx, this.by);
-    const me = !this.busy && !a.modal() ? this.me : null, pulse = 0.5 + Math.sin(this.t * 5) * 0.5;
+    const me = !this.busy && !a.over && (!a.talk || a.talk.L[0].who === 'How a fight goes') ? this.me : null, pulse = 0.5 + Math.sin(this.t * 5) * 0.5;
     const marks = new Map(), put = (c, k) => marks.set(c.y * 100 + c.x, k);
     if (me && this.sel === null) for (const r of this.reach()) if (r.x !== me.x || r.y !== me.y) put(r, 'move');
     if (me && typeof this.sel === 'number') { for (const c of this.aims) put(c, 'aim'); if (this.aim) for (const c of B.area(b, me, this.sel, this.aim)) put(c, 'hit'); }

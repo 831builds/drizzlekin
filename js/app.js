@@ -120,7 +120,7 @@ export class App {
     if (t.n < full) { t.n = full; return; }
     if (l.pick) return;
     sfx('tap'); t.i++; t.n = 0;
-    if (t.i >= t.L.length) { this.talk = null; t.then?.(); }
+    if (t.i >= t.L.length) { this.talk = null; this.talkEnd = this.time; t.then?.(); }
   }
   drawTalk(dt) {
     const t = this.talk, g = this.g, l = t.L[t.i], old = Math.floor(t.n);

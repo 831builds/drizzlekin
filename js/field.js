@@ -114,7 +114,7 @@ export class Field {
     if (!best) for (const o of W.things) if (o.read && o.solid && Math.abs(o.y - S.y) < 90) { const [sx, sy, w, h] = o.solid, qx = clamp(x, sx, sx + w), qy = clamp(y, sy, sy + h), q = Math.hypot(qx - x, qy - y); if (q < 20 && q < bd) { bd = q; best = { o, label: ['shelter', 'stop2', 'stop3'].includes(o.read) ? (S.flags.umbrella && !S.flags.starter ? 'Share' : 'Rest') : 'Look', x: o.x, y: Math.max(o.y - o.s.ay - 2, S.y - 60) }; } }
     return best;
   }
-  act() { const n = this.near; if (!n || this.app.modal()) return; this.stick = null; sfx('tap'); if (n.p) { const S = this.app.state; n.p.dir = Math.abs(S.x - n.p.x) > Math.abs(S.y - n.p.y) ? (S.x < n.p.x ? 'left' : 'right') : (S.y < n.p.y ? 'up' : 'down'); talkTo(n.p.id, this); } else readThing(n.o.read, this); }
+  act() { const n = this.near; if (!n || this.app.modal() || this.app.time - (this.app.talkEnd ?? -9) < 0.4) return; this.stick = null; sfx('tap'); if (n.p) { const S = this.app.state; n.p.dir = Math.abs(S.x - n.p.x) > Math.abs(S.y - n.p.y) ? (S.x < n.p.x ? 'left' : 'right') : (S.y < n.p.y ? 'up' : 'down'); talkTo(n.p.id, this); } else readThing(n.o.read, this); }
   chooseStarter() { openStarter(this.app, kind => gainStarter(this, kind)); }
   rest(camp) { const a = this.app, S = a.state; a.fade = { t: 0, d: 0.5, how: 'dark', swap: () => { healAll(S); S.camp = camp; S.gone = {}; for (const w of this.wild) { w.gone = false; w.x = w.hx; w.y = w.hy; w.see = 0; } this.grace = 1.5; sfx('heal'); a.store(); a.tell('Everyone feels better. Saved.'); } }; }
   ringBell() {
