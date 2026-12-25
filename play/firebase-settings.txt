@@ -1,0 +1,4 @@
+# Paste the Firebase settings under the line below. The whole block is fine, just as Firebase shows it.
+# These settings are safe in a public file. The database rules decide who gets in.
+# ------------------------------- PASTE BELOW THIS LINE -------------------------------
+
