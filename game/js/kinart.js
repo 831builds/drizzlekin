@@ -52,6 +52,10 @@ const DRAW = {
     o.push(C(R.ash, 4, -9 + b * 0.4, 8, -1, -17 + b * 0.7, 7, { tex: (x, y) => hash(x * 0.9, y * 0.5, 3) * 0.14 - 0.07 }));
     // cracks of ember along the back and chest
     for (const [x, y, x2, y2, r] of [[9, -17, 11, -12, 1.5], [11, -11, 9, -7, 1.4], [6.4, -12, 7, -8, 1.1], [5, -20, 7.4, -18, 1.3], [-3, -12, -2, -8, 1.3], [0.4, -10, 1, -7, 1]]) o.push(C(R.fire, x, y + b * 0.5, r, x2, y2 + b * 0.5, r * 0.7, { glow: 1, up: 0.05 + g * 0.3 }));
+    // near arm, long, with three hooked claws. Before the head, so it never covers the chin
+    const ex = l ? -16 : -16.5, ey = l ? -17 : -11, ax = l ? -24 : -15, ay = l ? -15 : -4 + b * 0.3;
+    o.push(C(R.ash, -7, -17 + b * 0.7, 3.8, ex, ey, 3.1, { g: 'arm' }), C(R.ash, ex, ey, 3.1, ax, ay, 2.8, { g: 'arm' }), C(R.fire, ex + 3, ey - 1.6, 0.9, ex + 6, ey - 3.4, 0.7, { glow: 1, up: 0.1 }));
+    for (const d of [-1.9, 0.2, 2.3]) o.push(C(R.cream, ax + (l ? -2 : d), ay + (l ? d : 1.8), 1, ax + (l ? -6 : d - 1), ay + (l ? d + 1.2 : 4.2), 0.55));
     const f = (x, y, h, k) => { const w = S(t * PI2 + k) * 1.2; return [C(R.fire, x, y, 2.4, x + 2.4 + w, y - h, 0.6, { glow: 1, up: 0.05, g: 'h' + k }), C(R.fire, x, y + 0.5, 1.3, x + 1.4 + w * 0.7, y - h * 0.55, 0.4, { glow: 1, up: 0.5, g: 'f' + k })]; };
     o.push(...f(hx + 6, hy - 4, 7, 2.6), ...f(hx + 3, hy - 6, 9, 0), ...f(hx - 1, hy - 7, 7, 1.4));
     o.push(E(R.ash, hx, hy, 9.6, 8.2));
@@ -62,10 +66,6 @@ const DRAW = {
     o.push(D('#3a2a28', hx - 2.4, hy + 2.6, 1.7, 1.1));
     if (act === 'hit') o.push(D('#5a1c14', hx - 2.6, hy + 5, 2.2, 1.6), D('#ff9c40', hx - 2.6, hy + 5.6, 1.3, 0.9));
     else o.push(D('#6a4a3c', hx - 3, hy + 4.6, 1.4, 0.5), D('#6a4a3c', hx - 1.2, hy + 4.2, 0.8, 0.5));
-    // near arm, long, with three hooked claws
-    const ex = l ? -16 : -16.5, ey = l ? -17 : -11, ax = l ? -24 : -15, ay = l ? -15 : -4 + b * 0.3;
-    o.push(C(R.ash, -7, -17 + b * 0.7, 3.8, ex, ey, 3.1, { g: 'arm' }), C(R.ash, ex, ey, 3.1, ax, ay, 2.8, { g: 'arm' }), C(R.fire, ex + 3, ey - 1.6, 0.9, ex + 6, ey - 3.4, 0.7, { glow: 1, up: 0.1 }));
-    for (const d of [-1.9, 0.2, 2.3]) o.push(C(R.cream, ax + (l ? -2 : d), ay + (l ? d : 1.8), 1, ax + (l ? -6 : d - 1), ay + (l ? d + 1.2 : 4.2), 0.55));
     return o;
   },
   penillon(t, act, blink) { // a small white water dog with black spots and ears like butterfly wings
@@ -181,7 +181,7 @@ const DRAW = {
     o.push(C(R.cone, cx - 11, cy - 3.6, 1.5, cx - 5, cy - 1.2, 1.5, { up: -0.3 }), C(R.cone, cx + 3.4, cy - 4, 1.5, cx - 2.4, cy - 1.2, 1.5, { up: -0.3 })); // brows
     if (l) o.push(D('#4a1810', cx - 4, cy + 5, 3.4, 2.2), D(WHITE, cx - 5.4, cy + 3.8, 1, 0.7), D(WHITE, cx - 2.6, cy + 3.8, 1, 0.7));
     else o.push(D('#5a3020', cx - 6.2, cy + 5, 0.9, 0.7), D('#5a3020', cx - 4, cy + 4.3, 1.8, 0.5), D('#5a3020', cx - 1.8, cy + 5, 0.9, 0.7));
-    o.push(C(R.wood, -10 - l, -17 + b, 1.8, -17 - l * 1.6, -20 - l, 1.4), C(R.wood, -17 - l * 1.6, -20 - l, 1.3, -19 - l * 1.6, -24 - l, 0.8), C(R.wood, -17 - l * 1.6, -20 - l, 1.3, -21 - l * 1.6, -20 - l, 0.8));
+    o.push(C(R.wood, -12.4 - l * 0.5, -11 + b, 1.8, -17 - l * 1.6, -20 - l, 1.4), C(R.wood, -17 - l * 1.6, -20 - l, 1.3, -19 - l * 1.6, -24 - l, 0.8), C(R.wood, -17 - l * 1.6, -20 - l, 1.3, -21 - l * 1.6, -20 - l, 0.8));
     return o;
   },
   fogget(t, act, blink) {

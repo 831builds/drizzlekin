@@ -63,6 +63,10 @@ export const DRAW4 = {
     o.push(C(R.iron, -12, -6.4, 1.5, 6, -6.4, 1.5, { g: 'gr2' }));
     // cracks of ember through the coat
     for (const [x, y, x2, y2, r] of [[14, -30, 17, -24, 1.8], [16, -20, 13, -13, 1.6], [9, -37, 13, -35, 1.5], [-12, -31, -9, -28, 1.2]]) o.push(C(R.fire, x, y + b * 0.6, r, x2, y2 + b * 0.6, r * 0.6, { glow: 1, up: 0.05 + g * 0.3 }));
+    // the near arm: long enough to do it from here. Before the head, so the shoulder stays under the chin
+    const ax = l ? -36 : h ? -20 : -21, ay = l ? -23 : -5 + b * 0.3, ex2 = l ? -24 : -23, ey2 = l ? -27 : -20;
+    o.push(C(R.ash, -10, -33 + b * 0.8, 6.6, ex2, ey2, 5.4, { g: 'arm', tex: fur(8) }), C(R.ash, ex2, ey2, 5.4, ax, ay, 5, { g: 'arm', tex: fur(8) }), C(R.fire, ex2 + 4, ey2 - 3, 1.3, ex2 + 9, ey2 - 6.4, 0.9, { glow: 1, up: 0.1 }));
+    for (const d of [-3.4, 0, 3.4]) o.push(C(R.cream, ax + (l ? -3 : d), ay + (l ? d : 2.4), 1.6, ax + (l ? -10 : d - 1.6), ay + (l ? d + 2.4 : 5.4), 0.8));
     // a mane of slow flame
     for (const [x, y, hh, k] of [[13, -1, 9, 2.6], [9, -7, 13, 0.4], [3, -10, 15, 1.6], [-4, -10, 12, 3], [-9, -7, 8, 4.4]]) { const w = S(t * PI2 + k) * 1.8, u = z ? 0.4 : l ? 1.25 : 1; o.push(C(R.fire, hx + x, hy + y, 4, hx + x + 3.4 + w, hy + y - hh * u, 0.8, { glow: 1, up: 0.05, g: 'h' + k }), C(R.fire, hx + x, hy + y + 0.8, 2.1, hx + x + 2 + w * 0.7, hy + y - hh * 0.55 * u, 0.5, { glow: 1, up: 0.5, g: 'f' + k })); }
     o.push(E(R.ash, hx, hy, 13.4, 11, { g: 'hd', tex: fur(5) }), E(R.cream, hx - 2.8, hy + 1.6, 10.2, 8, { soft: 1 }));
@@ -71,10 +75,6 @@ export const DRAW4 = {
     if (h) o.push(...squint(ex, ey, 2.2, 1), ...squint(e2, ey, 2.2, -1)); else if (blink || z) o.push(D('#f7e8c8', ex, ey + 0.6, 2.1, 0.6), D('#f7e8c8', e2, ey + 0.6, 2.1, 0.6));
     else for (const x of [ex, e2]) o.push(D('#ffb63c', x, ey + 0.5, 2.3, 1.7), D(INK, x - 0.5, ey + 0.6, 1.2, 1.3), D(WHITE, x - 1, ey, 0.6), C(R.ash, x - 2.6, ey - 1.1, 0.9, x + 2.6, ey - 0.9, 0.9, { soft: 1, g: 'lid' + x })); // never fully open
     o.push(D('#3a2a28', hx - 3.4, hy + 3.6, 2.3, 1.5)); if (l || h) o.push(D('#5a1c14', hx - 3.8, hy + 7, 3.4, 2.4), D('#ff9c40', hx - 3.8, hy + 7.9, 2.1, 1.2)); else o.push(D('#6a4a3c', hx - 4, hy + 6.4, 2.2, 0.55));
-    // the near arm: long enough to do it from here
-    const ax = l ? -36 : h ? -20 : -21, ay = l ? -23 : -5 + b * 0.3, ex2 = l ? -24 : -23, ey2 = l ? -27 : -20;
-    o.push(C(R.ash, -10, -33 + b * 0.8, 6.6, ex2, ey2, 5.4, { g: 'arm', tex: fur(8) }), C(R.ash, ex2, ey2, 5.4, ax, ay, 5, { g: 'arm', tex: fur(8) }), C(R.fire, ex2 + 4, ey2 - 3, 1.3, ex2 + 9, ey2 - 6.4, 0.9, { glow: 1, up: 0.1 }));
-    for (const d of [-3.4, 0, 3.4]) o.push(C(R.cream, ax + (l ? -3 : d), ay + (l ? d : 2.4), 1.6, ax + (l ? -10 : d - 1.6), ay + (l ? d + 2.4 : 5.4), 0.8));
     return o;
   },
   monsoonel(t, act, blink) { // Penillon, grown: a tall wet dog wearing two weather systems
