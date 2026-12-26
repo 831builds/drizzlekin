@@ -60,7 +60,7 @@ addEventListener('popstate', () => { if (leaving) return; guarded = false; if (a
 // save when hidden; keep the screen on while playing
 let lock = null;
 async function awake() { if (lock || document.hidden || !navigator.wakeLock) return; try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch { lock = null; } }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { app.store(); hush(true); app.ptr.clear(); app.keys.clear(); } else { hush(false); if (app.touched) awake(); size(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { app.voice?.release(); app.store(); hush(true); app.ptr.clear(); app.keys.clear(); } else { hush(false); if (app.touched) awake(); size(); } });
 addEventListener('pagehide', () => app.store());
 
 app.go('start', null, null);

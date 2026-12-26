@@ -209,7 +209,7 @@ export class Fight {
     if (me && this.aim && typeof this.sel === 'number') for (const o of B.targets(b, me, this.sel, this.aim)) { const d = B.damage(b, me, this.sel, o), p = this.foot(this.v.get(o.id)), big = KIN[o.mon.kind].big ? 24 : 0, X = clamp(p[0], 26, a.W - 26), Y = Math.max(a.safeT + 26, p[1] - 54 - big); text(g, '-' + d.n, X, Y, d.n >= o.mon.hp ? GOLD : '#fff', { align: 0.5, size: 2, outline: INK }); const w = d.why.filter(q => q !== 'low')[0]; if (w) text(g, WHY[w], clamp(X, 30, a.W - 30), Y - 10, GOLD, { align: 0.5, outline: INK }); }
     if (me && this.sel === 'bonk') for (const o of B.bonkTargets(b, me)) { const p = this.foot(this.v.get(o.id)); text(g, Math.round(B.bonkChance(o) * 100) + '%', p[0], p[1] - 52, '#fff', { align: 0.5, size: 2, outline: INK }); }
     for (const u of b.units) if (u.mon.wired && B.alive(u) && Math.random() < 0.3) { const v = this.v.get(u.id), p = v && this.foot(v); if (p) this.spark(p[0] + Math.random() * 30 - 15, p[1] - 10 - Math.random() * 24, 'zap', 1, 40); }
-    for (const u of b.units) if (u.owner && B.alive(u)) { const v = this.v.get(u.id); if (v && v.a > 0.5) { const p = this.foot(v); a.emotes.over(g, u.owner === this.by ? 'me' : 'mate', p[0], p[1] - 47 - v.z); } }
+    for (const u of b.units) if (u.owner && B.alive(u)) { const v = this.v.get(u.id); if (v && v.a > 0.5) { const p = this.foot(v); a.emotes.over(g, u.owner === this.by ? 'me' : 'mate', p[0], p[1] - 47 - v.z); if (!a.emotes.on.size) a.voice?.over(g, u.owner === this.by ? 'me' : 'mate', p[0], p[1] - 42 - v.z); } }
     g.restore();
     this.order(g); this.logline(g); this.controls(g);
   }

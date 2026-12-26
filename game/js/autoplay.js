@@ -24,7 +24,7 @@ export class Bot {
   async fight() { const a = this.a, F = a.scene; if (F.busy || !F.me && !F.b.need[F.by] || F.sending) { this.turnAt = 0; return; }
     if (this.human) { this.turnAt ||= performance.now(); if (performance.now() - this.turnAt < 2600) return; this.turnAt = 0; }
     if (F.b.need[F.by]) { const i = F.F.s.teams[F.by].findIndex((m, j) => m.hp > 0 && a.has('in' + j) || m.hp > 0); const u = F.b.teams[F.by].findIndex(m => m.hp > 0); if (!F.step({ type: 'send', slot: u })) 0; return; }
-    const s = B.clone(F.b), u = B.unitOf(s, F.by), foes = s.units.filter(o => o.side === 'foe' && B.alive(o));
+    const s = B.clone(F.b), u = B.unitOf(s, F.by), foes = s.units.filter(o => o.side === 'foe' && B.alive(o)); if (!u) return;
     if (this.catch && s.wild) { const t = B.bonkTargets(F.b, F.me).filter(o => o.mon.hp / statsOf(o.mon).hp < 0.45)[0]; if (t && F.b.stones[F.by] > 0) return F.send({ type: 'bonk', id: t.id }); }
     if (F.b.bag[F.by]?.burrito > 0 && u.mon.hp < statsOf(u.mon).hp * 0.35 && !this.cheap) return F.send({ type: 'item', kind: 'burrito', slot: 0 });
     const plan = this.lastPlan = B.think(s, u); for (const c of plan.slice(0, -1)) if (!F.step(c)) return; if (this.human && plan.length > 1) { await wait(1500); for (let i = 0; i < 100 && F.busy; i++) await wait(50); } return F.send(plan[plan.length - 1]); }

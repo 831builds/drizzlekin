@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Voice check (test)</title><button id="go" style="font-size:20px">Start the check</button><pre id="log" role="log"></pre>
+<script type="module">
+// Only for testing: a made-up tone goes in where the microphone would, through the real recording and playing code of this browser.
+import { phoneIO, encode, decode, PIECE, RATE } from './js/voice.js'; import { voiceCtx } from './js/audio.js';
+const say = t => { document.getElementById('log').textContent += t + '\n'; };
+document.getElementById('go').onclick = async () => { try {
+  const c = voiceCtx(); await c.resume(); say(`sound runs at ${c.sampleRate}, ${c.state}`); if (!navigator.mediaDevices) Object.defineProperty(navigator, 'mediaDevices', { value: {} });
+  const o = c.createOscillator(), d = c.createMediaStreamDestination(); o.frequency.value = 440; o.connect(d); o.start(); navigator.mediaDevices.getUserMedia = async () => d.stream;
+  const buf = []; let n = 0, calls = 0; const stop = await phoneIO.open((f, q) => { calls++; n += f.length; q.push(f, buf); }); await new Promise(r => setTimeout(r, 2000)); stop(); const was = calls; await new Promise(r => setTimeout(r, 400));
+  const f = Float32Array.from(buf.slice(0, PIECE)), g = decode(encode(f)); let up = 0; for (let i = 1; i < g.length; i++) if (g[i - 1] < 0 && g[i] >= 0) up++;
+  say(`heard ${calls} bits, ${(buf.length / RATE).toFixed(2)} s of sound in 2 s`); say(`tone in 440, tone out ${(up / (PIECE / RATE)).toFixed(0)}`); say(`closed: ${calls === was ? 'yes' : 'NO'}`); const at = phoneIO.play(g, 0); say(`plays until ${at.toFixed(2)}, now ${c.currentTime.toFixed(2)}`); say('worklet: ' + !!c.audioWorklet); say('DONE');
+} catch (e) { say('STOP ' + e.name + ' ' + e.message); } };
+</script></html>

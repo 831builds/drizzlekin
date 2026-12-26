@@ -104,13 +104,16 @@ export function unlock() {
   if (!A) return;
   if (!ctx) {
     try { ctx = new A(); } catch { return; }
-    master = ctx.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = level(); master.connect(ctx.destination);
     musicGain = ctx.createGain(); musicGain.gain.value = 0.62; musicGain.connect(master);
     if (want) music(want);
   }
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
 }
-export function setMuted(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 0.8, ctx.currentTime, 0.03); }
+let ducked = false; const level = () => muted || ducked ? 0 : 0.8;
+export function setMuted(m) { muted = m; if (master) master.gain.setTargetAtTime(level(), ctx.currentTime, 0.03); }
+export function duck(on) { if (ducked === on) return; ducked = on; if (master) master.gain.setTargetAtTime(level(), ctx.currentTime, on ? 0.03 : 0.12); } // the game goes silent while somebody talks
+export const voiceCtx = () => { unlock(); return ctx; };
 export function hush(h) { if (!ctx) return; if (h) ctx.suspend().catch(() => {}); else ctx.resume().catch(() => {}); }
 export function music(name) {
   want = name;
