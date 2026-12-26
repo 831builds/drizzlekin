@@ -6,7 +6,11 @@ import { rewards } from './battle.js';
 import { SoloFight } from './fight.js';
 import { SharedFight } from './colog.js';
 import { newId } from './net.js';
+import { near } from './together.js';
 import { settleTrades } from './trade.js';
+import { CAST } from './people.js';
+import { CAST3 } from './faces.js';
+import { lookOf } from './walk.js';
 import { sfx, music, hash } from './app.js';
 import { AREAS } from './areas.js';
 import { openPick, openVote, openCard, openShop } from './pack.js';
@@ -18,6 +22,8 @@ const FIGHTS = {
   wired: { field: 'alley', foes: () => { const c = makeKin('cartwheeze', 5, { wired: 1, more: 14, nick: 'Wired Cartwheeze' }), p = makeKin('honkadove', 2, { drained: 1, nick: 'Gray Honkadove' }); c.hp = statsOf(c).hp; return [c, p]; }, boss: true, song: 'wired', log: 'The cart is awake, and it is NOT okay' },
 };
 const pickOf = (l, n = Math.random()) => l[Math.floor(n * l.length)];
+const PEOPLE = { ...CAST, ...CAST3 };
+export const moodOf = t => /\?!|!\?|^(Wait|What)[.?]/.test(t) ? 'surprised' : /\b[A-Z]{3,}\b/.test(t.replace(/\b(TV|OK|BAM)\b/g, '')) ? 'angry' : /^\.\.\./.test(t) ? 'sad' : /!$/.test(t) ? 'happy' : 'calm';
 export const healAll = S => { for (const m of [...S.team, ...S.box]) m.hp = statsOf(m).hp; };
 
 export class Tale {
@@ -32,7 +38,11 @@ export class Tale {
   get part() { const S = this.S, m = this.full && this.T.net.mate; return m && m.bg === S.bg && this.T.net.slot === 'b' ? (S.bg === 'fish' ? 'guitar' : 'fish') : S.bg; } // two of the same: the second one reads the other part
   hero(bg) { const S = this.S, m = this.T?.net?.mate; return this.part === bg ? S.name || 'You' : this.full && m ? m.name || 'Your friend' : 'Roommate'; }
   who(w) { return w === '@f' ? this.hero('fish') : w === '@g' ? this.hero('guitar') : w === '@me' ? this.S.name || 'You' : w; }
-  lines(l) { return l.map(q => typeof q === 'string' ? { who: '', t: q } : { ...q, who: this.who(q.who || '') }); }
+  lines(l) { return l.map(q => { if (typeof q === 'string') return { who: '', t: q }; const m = /^\{(\w+)\} ?/.exec(q.t), t = m ? q.t.slice(m[0].length) : q.t; return { ...q, t, who: this.who(q.who || ''), face: this.faceOf(q.who || ''), mood: m?.[1] || (/^(Lon|Landroach|Skid)$/.test(q.who) && /!$/.test(t) ? 'angry' : moodOf(t)) }; }); }
+  faceOf(w) { // whose portrait goes with a line: one of the two of you in what you're wearing, somebody from town, or a monster
+    if (w[0] === '@') { const bg = w === '@f' ? 'fish' : w === '@g' ? 'guitar' : this.S.bg, me = w === '@me' || this.part === bg, m = me ? this.S : this.full && this.T.net.mate || {}; return { look: { ...lookOf(m), face: bg } }; }
+    const k = W.WHO[w]; return !k ? null : KIN[k] ? { kin: k } : { look: PEOPLE[k] };
+  }
   scene(id) { const f = W.SCENES[id]; return f ? this.lines(f()) : null; }
   say(l, then) { this.app.say('', this.lines(Array.isArray(l) ? l : [l]), then); }
   goal() { return W.goal(k => this.done(k)); }
@@ -151,8 +161,11 @@ export class Tale {
     for (const m of S.team) if (m.hp > 0) m.hp = Math.min(statsOf(m).hp, Math.round(m.hp + statsOf(m).hp * 0.3)); else m.hp = 1;
     if (info.story === 'roaches') { healAll(S); L.push('You all split a cold slice. Everybody feels better.'); } if (info.story === 'landroach' || info.story === 'wired') healAll(S);
     if (info.wildId && !this.room) S.gone[info.wildId] = S.time;
-    if (info.story && !this.done(info.story)) { this.apply(info.story, { mine: true }); if (this.room) this.T.net.mark(info.story, 'won').catch(() => {}); } a.store(); this.say(L, () => back());
+    if (info.story && !this.done(info.story)) { this.apply(info.story, { mine: true }); if (this.room) this.T.net.mark(info.story, 'won').catch(() => {}); } a.store();
+    const T = this.T, F0 = info.lead || !this.room || !T.here ? null : this.farFrom(); this.say(L, () => { if (!F0 || !T.here) return back(); a.say('', [{ t: `Stay with ${T.name}, or go back to where you were?`, pick: [[`Stay with ${T.name}`, () => { S.area = T.area || S.area; [S.x, S.y] = near(T.p || S, a.scenes.field.free, S.area); back(); }], ['Go back', () => back()]] }]); });
   }
+
+  farFrom() { const T = this.T, S = this.S, p = T.p; return !!p && !!AREAS[T.area] && (T.area !== S.area || Math.hypot(p.x - S.x, p.y - S.y) > 110); } // is my friend somewhere else
 
   // --- people and things ---
   talk(id) {

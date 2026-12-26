@@ -3,15 +3,18 @@
 const L = (who, ...t) => t.map(q => ({ who, t: q }));
 const LON = 'Lon', RO = 'Landroach', SKID = 'Skid', RAN = 'Randy';
 
+// whose portrait goes with a name
+export const WHO = { Lon: 'lon', Randy: 'randy', Skid: 'skid', Bev: 'bev', Dez: 'dez', Walt: 'walt', Tess: 'tess', Gus: 'gus', Mona: 'mona', Fern: 'fern', Curtis: 'pollen', Noor: 'noor', Landroach: 'landroach', 'Under the fridge': 'landroach' };
+
 // --- big scenes: both players see these together ---
 export const SCENES = {
   wake: () => [
     ...L('', 'BAM. BAM. BAM.'), ...L(LON, 'I know you\'re in there! I can smell that you\'re in there!'),
     ...L('@g', 'Don\'t move. If we don\'t move, he can\'t see us.'), ...L('@f', 'He\'s a landlord, not a fucking bear.'),
-    ...L(LON, 'Rent was due on the first!'), ...L('@g', 'What\'s today?'), ...L('@f', 'The nineteenth.'), ...L('@g', 'Okay. That\'s not bad.'), ...L('@f', 'Of the next one.'),
+    ...L(LON, 'Rent was due on the first!'), ...L('@g', 'What\'s today?'), ...L('@f', 'The nineteenth. Of the next one.'),
     ...L(LON, 'A hundred and twenty bucks by tonight, or I change the locks! And I just changed them! Because of YOU!'),
     ...L('@g', 'How much have we got?'), ...L('@f', 'Four dollars and a coupon.'), ...L('@g', 'What\'s the coupon for?'), ...L('@f', 'Rope.'),
-    ...L('@g', 'Okay. We\'re grown men. We sit down, we make a plan.'), ...L('@f', 'Cereal first.'), ...L('@g', 'Oh, obviously cereal first.'),
+    ...L('@g', 'Okay. We make a plan.'), ...L('@f', 'Cereal first.'), ...L('@g', 'Obviously cereal first.'),
   ],
   kitchen: () => [
     ...L('', 'Somebody in the kitchen is already on the phone.'),
@@ -21,9 +24,9 @@ export const SCENES = {
     ...L('@g', 'Get the spatula.'), ...L('@f', 'We don\'t have a spatula. We\'ve never had a spatula.'),
     ...L('', 'The front door swings open. It never did latch.'),
     ...L(RAN, 'Hey. Pound. I got a sloth that set off our sprinklers, and a dog that really, really liked the sprinklers.'),
-    ...L(RAN, 'We\'re full up. So they said drop \'em at the first open door, and yours is, uh. Always open.'),
-    ...L('@f', 'We can\'t take care of a pet. We can\'t take care of a plant.'), ...L(RAN, 'Yeah, I see the plant. Sign here. Nah, fuck it, don\'t sign anything. Bye.'),
-    ...L('', 'The sloth looks at the roaches. The dog looks at the roaches. Something growls. It might be the fridge.'),
+    ...L(RAN, 'We\'re full up, and your door\'s always open.'),
+    ...L('@f', 'We can\'t take care of a plant.'), ...L(RAN, 'Yeah, I see the plant. Sign here. Nah, fuck it, don\'t sign anything. Bye.'),
+    ...L('', 'The sloth and the dog look at the roaches. Something growls. It might be the fridge.'),
     ...L('@g', 'Actually, you know what? Welcome home, boys.'),
   ],
   landroach: () => [
@@ -41,9 +44,8 @@ export const SCENES = {
   alley: () => [
     ...L('', 'Behind the laundromat there\'s a shopping cart full of hoses and car batteries. It\'s humming.'), ...L('', 'Three pigeons are hooked up to it. They used to be a color.'),
     ...L(SKID, 'Yo. YO. Alley\'s closed. Turn around.'), ...L('@f', 'Is that a still?'), ...L(SKID, 'It\'s a smoothie cart.'), ...L('@g', 'Oh yeah? What flavors?'), ...L(SKID, '...Pigeon.'),
-    ...L(SKID, 'Alright, look. Everything out here that\'s alive has a spark in it, right? You suck out the spark. You bottle the spark. Jay calls it Zap.'),
-    ...L(SKID, 'People pay two hundred bucks a bottle, and then they go try and fight a mailbox. It\'s a beautiful business.'),
-    ...L('@f', 'That\'s the worst thing I\'ve ever heard, and I was at an open mic last night.'), ...L('@g', 'That was MY set.'), ...L('@f', 'I know whose set it was.'),
+    ...L(SKID, 'Alright, look. Everything alive out here has a spark in it. You bottle the spark. Jay calls it Zap.'),
+    ...L(SKID, 'People pay two hundred bucks, and then they go fight a mailbox. It\'s a beautiful business.'),
     ...L(SKID, 'You wanna know what happens if you pour one back INTO something? \'Cause me too!'), ...L('', 'He dumps a jug over the cart. The cart opens its eyes.'), ...L(SKID, 'Oh, that\'s bad. That is above my pay grade. Bye!'),
   ],
   still: () => [
@@ -54,7 +56,7 @@ export const SCENES = {
   rent: () => [
     ...L(LON, 'Well, I\'ll be damned. The pigeons are just regular gray.'), ...L('@g', 'So we\'re square?'), ...L(LON, 'For THIS month.'), ...L('@f', 'What about last month?'), ...L('@g', 'Dude. DUDE.'),
     ...L(LON, 'Some twitchy kid in a poncho came by, asking who broke his cart.'), ...L('@f', 'What\'d you tell him?'), ...L(LON, 'I said I never met you.'), ...L('@g', 'Lon. Thank you.'),
-    ...L(LON, 'Then I told him your unit number. He has a very calming voice.'), ...L('@f', '...I need a drink.'), ...L('@g', 'Bar opens at four.'), ...L('@f', 'What time is it?'), ...L('@g', 'Ten forty.'), ...L('@f', 'So we wait.'),
+    ...L(LON, 'Then I told him your unit number. He has a very calming voice.'), ...L('@f', '...I need a drink.'), ...L('@g', 'Bar opens at four.'),
   ],
 };
 // The one-line note your friend gets when you did something without them.

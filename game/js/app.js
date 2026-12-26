@@ -128,16 +128,18 @@ export class App {
     if (t.n < full) { t.n = full; return; }
     if (l.pick) return;
     if (l.run && !l.ran) { l.ran = true; l.run(); } // a very quick tap still gets what the line gives
-    sfx('page'); t.i++; t.n = 0; t.onLine?.(t.i);
+    if (!this.skipping) sfx('page'); t.i++; t.n = 0; if (!this.skipping) t.onLine?.(t.i);
     if (t.i >= t.L.length) { this.talk = null; this.talkEnd = this.time; t.then?.(); }
   }
+  skipTalk() { const t = this.talk; if (!t || t.watch) return; this.skipping = true; for (let i = 0; i < 60 && this.talk === t && !t.L[t.i].pick; i++) { t.n = 1e6; this.nextLine(); } this.skipping = false; sfx('page'); if (this.talk === t) t.onLine?.(t.i); } // straight to the end, or to the next choice. Still gets whatever the lines give
   drawTalk(dt) {
     const t = this.talk, g = this.g, l = t.L[t.i], old = Math.floor(t.n);
     if (l.run && !l.ran) { l.ran = true; l.run(); }
     t.n = Math.min(l.t.length, t.n + dt * 48); if (Math.floor(t.n) > old && Math.floor(t.n) % 3 === 0) sfx('talk');
     const lines = wrap(l.t, this.W - 32), h = Math.max(46, 18 + lines.length * LINE), y = this.viewH - h - 4;
+    const f = l.face && this.env.face?.(l, t.n < l.t.length && Math.floor(this.time * 9) % 2 === 0); if (f) { g.fillStyle = 'rgba(8,16,24,.35)'; g.fillRect(10, y - 3, 44, 3); g.drawImage(f.img, 9, y - f.h + 2); } // stands on the box, so it never takes room from the words
     box(g, 5, y, this.W - 10, h);
-    if (l.who) { const w = textW(l.who) + 12; slab(g, 11, y - 7, w, 14, INK, 2); slab(g, 12, y - 6, w - 2, 12, '#2f939a', 2); text(g, l.who, 17, y - 3, CREAM, { shadow: '#0e2a34' }); }
+    if (l.who) { const w = textW(l.who) + 12, X = f ? 55 : 11; slab(g, X, y - 7, w, 14, INK, 2); slab(g, X + 1, y - 6, w - 2, 12, '#2f939a', 2); text(g, l.who, X + 6, y - 3, CREAM, { shadow: '#0e2a34' }); }
     let n = Math.floor(t.n); lines.forEach((s, i) => { const k = s.slice(0, Math.max(0, n)); n -= s.length + 1; text(g, k, 16, y + 11 + i * LINE, '#3a2a20'); });
     const done = t.n >= l.t.length;
     this.panel();
@@ -149,6 +151,7 @@ export class App {
       if (done && this.time % 0.8 < 0.5) { g.fillStyle = '#b05a30'; for (let i = 0; i < 4; i++) g.fillRect(this.W - 20 + i, y + h - 9 + i, 7 - i * 2, 1); }
       const by = this.viewH + (this.panelH - this.safeB) / 2 - 18;
       this.button('talkNext', this.W / 2 - 50, by, 100, 36, { label: done ? 'Next' : 'Skip ahead', color: 'teal', quiet: 1, main: 1 }, () => this.nextLine());
+      if (t.L.length - t.i > 2) this.button('talkSkip', this.W - 50, by + 6, 42, 24, { label: 'Skip', color: 'slate' }, () => this.skipTalk());
       this.hot.unshift({ id: 'talkAny', x: 0, y: 0, w: this.W, h: this.H, fn: () => this.nextLine() });
     }
   }

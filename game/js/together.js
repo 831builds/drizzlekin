@@ -4,7 +4,7 @@ import { Net, readLink, newRoom, roomOf, settle } from './net.js';
 import { person } from './people.js';
 import { wrapUp } from './save.js';
 export const cleanName = t => String(t || '').replace(/[^A-Za-z0-9 .'-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
-export const BUILD = 5; // goes up with every release. Both phones have to be on the same one to play together
+export const BUILD = 6; // goes up with every release. Both phones have to be on the same one to play together
 const ME = 'me', IT = 'mate';
 
 export class Together {
@@ -36,7 +36,7 @@ this.o.ready?.(readLink(this.o.link?.get()));
   }
   make() { return this.sit(newRoom()); }
   async code(t) { const id = await roomOf(t); if (!id) return this.fail(new Error('short')); return this.sit(id); }
-  hello() { const w = this.o.who?.() || this.me; if (w && this.phase === 'in') this.net.hello({ name: w.name || '', coat: w.coat || 'yellow', bg: w.bg || 'fish', look: w.look || {}, v: BUILD }); }
+  hello() { const w = this.o.who?.() || this.me; if (w && this.phase === 'in') this.net.hello({ name: w.name || '', coat: w.coat || 'yellow', bg: w.bg || 'fish', look: w.look || {}, kin: this.kin = w.team ? (w.team.find(m => m.hp > 0) || w.team[0])?.kind || '' : '', v: BUILD }); }
   hook() {
     const n = this.net, a = this.app;
     n.on.wild = w => { const a2 = this.app; if (!this.me || a2.name === 'start') return; for (const k in w) if (k.startsWith('s_') && w[k].by !== n.slot && w[k].f !== this.joined && n.serverNow() - w[k].t < 60000 && !a2.tale.done(k.slice(2))) { this.joined = w[k].f; this.pending = { id: w[k].f, key: k, t: a2.time }; } };
@@ -51,7 +51,7 @@ this.o.ready?.(readLink(this.o.link?.get()));
   tick(dt) {
     if (this.phase !== 'in' || !this.net) return; const S = this.me; this.net.stat && (this.t = (this.t || 0) + dt);
     const on = S && this.app.name !== 'start' && this.app.name !== 'title', f = this.app.scenes.field; this.net.tick(on ? { x: S.x, y: S.y, d: S.dir, w: this.app.name === 'field' && f?.step > 0 && !this.app.modal() ? 1 : 0, a: S.area + (this.app.name === 'fight' ? '!' : this.watch ? '?' : '') } : { x: 0, y: 0, d: 'down', w: 0, a: 'lobby' });
-    this.p = this.net.partner(); this.fightT = this.mode === '!' ? (this.fightT || 0) + dt : 0; if (this.lead?.wait && this.mode === '!') this.drop(); if (this.watch && (!this.net.talk || (!this.watch.ready && !this.app.fade))) { this.lost = (this.lost || 0) + dt; if (this.lost > 2) this.goBack(); } else this.lost = 0; /* nobody is telling it any more */ if (S && !this.lead && this.net.talk?.by === this.net.slot) { this.stale = (this.stale || 0) + dt; if (this.stale > 2) { this.stale = -8; this.net.endTalk(); } } else this.stale = 0; /* a talk of mine that a reload cut short */ if (this.p?.w) this.stepT += dt * 7.2; else this.stepT = 0;
+    if (on && this.app.name === 'field') { const k = (S.team.find(m => m.hp > 0) || S.team[0])?.kind || ''; if (k !== this.kin) this.hello(); } this.p = this.net.partner(); this.fightT = this.mode === '!' ? (this.fightT || 0) + dt : 0; if (this.lead?.wait && this.mode === '!') this.drop(); if (this.watch && (!this.net.talk || (!this.watch.ready && !this.app.fade))) { this.lost = (this.lost || 0) + dt; if (this.lost > 2) this.goBack(); } else this.lost = 0; /* nobody is telling it any more */ if (S && !this.lead && this.net.talk?.by === this.net.slot) { this.stale = (this.stale || 0) + dt; if (this.stale > 2) { this.stale = -8; this.net.endTalk(); } } else this.stale = 0; /* a talk of mine that a reload cut short */ if (this.p?.w) this.stepT += dt * 7.2; else this.stepT = 0;
   }
   visible() { return this.here && this.area === this.me.area ? this.p : null; }
   sprite(list) { const p = this.visible(), m = this.net?.mate; if (p) list.push({ y: p.y - 0.2, s: person({ coat: m?.coat || 'teal', skin: 0, hair: 'brown', hs: 'short', ...(m?.look || {}) }, p.d, p.w ? Math.floor(this.stepT) % 4 : 0), x: p.x, sh: 7, mate: 1, mode: this.mode }); }
@@ -90,7 +90,7 @@ this.o.ready?.(readLink(this.o.link?.get()));
     if (v.i < 0 || !this.watch) {
       if (a.name === 'fight') { this.later = v; return a.tell('Story time! Finish this fight first'); }
       if (this.watch) return; const [x, y, area] = String(v.p || '').split(','), at = v.p ? { x: +x, y: +y, area } : this.p && this.area ? { x: this.p.x, y: this.p.y, area: this.area } : null; if (!at) return;
-      this.watch = { id: v.id, i: v.i, ready: false, L: a.tale.scene(v.id) }; a.tale.seen(v.id); a.scenes.field.fishing = null; this.back = { x: S.x, y: S.y, dir: S.dir, area: S.area }; a.over = null; a.talk = null; a.emotes.open = false; sfx('bell');
+      this.watch = { id: v.id, i: v.i, at, ready: false, L: a.tale.scene(v.id) }; a.tale.seen(v.id); a.scenes.field.fishing = null; this.back = { x: S.x, y: S.y, dir: S.dir, area: S.area }; a.over = null; a.talk = null; a.emotes.open = false; sfx('bell');
       a.fade = { t: 0, d: 0.45, how: 'dark', swap: () => { if (!this.watch) return; S.area = at.area; [S.x, S.y] = near(at, this.o.free, S.area); S.dir = S.x < at.x ? 'right' : 'left'; a.scenes.field.jumped?.(); this.watch.ready = true; this.net.ack(v.id); this.show(); } }; return;
     }
     this.watch.i = v.i; if (this.watch.ready) this.show();
