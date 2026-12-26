@@ -18,6 +18,7 @@ import { openPick, openVote, openCard, openShop } from './pack.js';
 import * as W2 from './words2.js';
 import { openBreaker, openSong, openDarts, openSing } from './puzzles.js';
 import { openLeads } from './journal.js';
+import { openTalkLesson } from './talklesson.js';
 import * as W3 from './words3.js';
 import { canGrow } from './grow.js';
 import { River, FIGHTS3, ASKS3 } from './river.js';
@@ -101,10 +102,13 @@ export class Tale {
 
   seen(id) { if (this.S) this.S.tips[id === 'alley' ? 'wired' : id] = 1; } // watched it on the other one's phone
   // --- what happens where, looked at while walking ---
+  // How to talk to each other: once per phone, the first quiet moment with both of you here
+  lessonDue(G) { const a = this.app; return this.full && this.T.here && !a.set.talk && this.done('wake') && G.t > 4 && !a.toast && !G.fishing && this.T.mode !== '!' && !!a.voice?.ready; }
   events(G) {
     if (this.busy || this.T?.lead || this.T?.watch || (this.stepping && this.app.time - this.stepping < 20)) return; const S = this.S, a = this.app, d = k => this.done(k), Z = AREAS[S.area].zones, inZ = z => z && S.x > z[0] && S.x < z[0] + z[2] && S.y > z[1] && S.y < z[1] + z[3];
     if (this.card) { const n = this.card; this.card = false; return openCard(a, n); }
     if (d('keys') && !S.tips.book && G.t > 3 && !a.toast) { S.tips.book = 1; a.tell('Stuck? The book up top is your journal. It has hints.', 5); }
+    if (this.lessonDue(G)) return openTalkLesson(a);
     if (this.river.events(G)) return;
     if (d('pound') && !S.team.length && !S.box.length) return this.pick();
     if (d('qstill') && !d('still')) this.ballot('still');

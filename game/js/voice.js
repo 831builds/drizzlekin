@@ -4,6 +4,7 @@
 import { text, textW, slab, INK, CREAM, GOLD } from './app.js';
 import { duck, voiceCtx } from './audio.js';
 import { newId } from './net.js';
+import { unblock } from './talklesson.js';
 
 // --- the sound itself: 16 thousand steps a second, 4 bits each. Our own small packing, so any phone can play what any other phone sends ---
 export const RATE = 16000, PIECE = 5120; // one piece is 0.32 s
@@ -56,16 +57,16 @@ export class Voice {
     me.finish = finish;
     try { close = await this.io.open((f, q) => { if (over || !sid) return; q ? q.push(f, buf) : buf.push(...f); let m = 0; for (let i = 0; i < f.length; i += 8) m = Math.max(m, Math.abs(f[i])); this.level = Math.max(m, this.level * 0.8); while (buf.length >= PIECE) send(buf.splice(0, PIECE)); }); }
     catch (e) { over = true; if (this.run === me) { this.run = null; this.state = 'off'; } this.mute(); return this.no(e); }
-    this.app.state && (this.app.state.tips.mic = 1); if (this.run !== me || me.let) { over = true; close(); if (this.run === me) { this.run = null; this.state = 'off'; } if (this.app.time - this.opened > 1) this.app.tell('Mic\'s on. Hold it to talk.', 3); return; } // let go while the phone was still asking
+    this.app.state && (this.app.state.tips.mic = 1); this.allowed = true; if (this.run !== me || me.let) { over = true; close(); if (this.run === me) { this.run = null; this.state = 'off'; } if (this.app.time - this.opened > 1) this.app.tell('Mic\'s on. Hold it to talk.', 3); return; } // let go while the phone was still asking
     sid = this.sid = newId().slice(0, 8); this.state = 'on'; this.since = this.app.time; this.T.hello(); this.mute();
   }
   release() { const r = this.run; if (!r) return; r.let = true; if (this.state === 'on') r.finish(); }
   async no(e) { // the microphone was refused, or something else has it
     this.tried++; const n = e?.name || ''; if (!/NotAllowed|Security|Permission/i.test(n)) return this.app.tell(/NotFound|Overconstrained/.test(n) ? 'No microphone found' : 'Another app is using the mic', 3);
-    const shut = await this.io.blocked(), env = this.app.env; if (!shut && this.tried < 2) return this.app.tell('Mic was turned down. Hold the button to try again.', 4); if (this.app.talk || this.app.over || this.app.name !== 'field') return this.app.tell('The mic is blocked. Hold the button while walking for help.', 4);
-    this.app.say('', [{ t: 'The mic is blocked for this page. Here\'s how to turn it back on.' }, ...(env.ios ? [env.standalone ? 'Open the phone\'s Settings, then Apps, then Safari, then Microphone, and pick Ask.' : 'Tap the button beside the address, then Website Settings, then Microphone, and pick Ask.', 'Then close the game and open it again.'] : ['Tap the icon to the left of the address, then Permissions, then Microphone, and allow it.', 'No address bar? Hold the game\'s icon on your Home Screen, tap App info, then Permissions, then Microphone.']).map(t => ({ t })), { t: 'Try the mic again?', pick: [['Try again', () => this.again()], ['Not now', null]] }]);
+    const shut = await this.io.blocked(), env = this.app.env; if (this.app.over?.lesson) return this.app.over.refused(shut || this.tried > 2); if (!shut && this.tried < 2) return this.app.tell('Mic was turned down. Hold the button to try again.', 4); if (this.app.talk || this.app.over || this.app.name !== 'field') return this.app.tell('The mic is blocked. Hold the button while walking for help.', 4);
+    this.app.say('', [{ t: 'The mic is blocked for this page. Here\'s how to turn it back on.' }, ...unblock(env).map(t => ({ t })), { t: 'Try the mic again?', pick: [['Try again', () => this.again()], ['Not now', null]] }]);
   }
-  async again() { try { const c = await this.io.open(() => {}); c(); this.tried = 0; this.app.tell('Mic\'s on. Hold the button to talk.', 3); } catch { this.app.tell('Still blocked. Reload the page after you change it.', 4); } }
+  async again() { try { const c = await this.io.open(() => {}); c(); this.tried = 0; this.allowed = true; this.app.tell('Mic\'s on. Hold the button to talk.', 3); return true; } catch { this.app.tell('Still blocked. Reload the page after you change it.', 4); } }
 
   // --- their side ---
   hear(sid) { // called whenever the other one's card in the room changes
@@ -83,6 +84,7 @@ export class Voice {
   }
   // --- on the screen ---
   button(x, y, w = 30, h = 30) { // held, so it answers to the finger going down
+    this.at = [x, y, w, h];
     const a = this.app, g = a.g, on = this.state === 'on', op = this.state === 'opening'; if (!this.net?.full) return; g.globalAlpha = this.ready ? 1 : 0.45;
     slab(g, x, y, w, h, INK, 3); slab(g, x + 1, y + 1, w - 2, h - 3 + (on ? 1 : 0), on ? '#b8322a' : op ? '#8a6a1c' : '#2f6a4c', 3); if (!on) { g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(x + 4, y + 2, w - 8, 1); } mic(g, x + (w >> 1), y + (h >> 1) - 1, CREAM); g.globalAlpha = 1;
     if (on) { const k = Math.min(1, this.level * 2.4), r = 2 + Math.round(k * 4); g.strokeStyle = GOLD; g.lineWidth = 1; g.strokeRect(x - r + 0.5, y - r + 0.5, w + r * 2 - 1, h + r * 2 - 1); }

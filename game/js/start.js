@@ -1,6 +1,7 @@
 // The front door: your name, who you were, your outfit, and getting into the same world as your friend.
 import { text, textW, slab, sfx, wrap, CREAM, INK, DIM, GOLD, PANEL } from './app.js';
 import { cleanName } from './together.js';
+import { FEET } from './front.js';
 import { person } from './people.js';
 import { outfit } from './pack.js';
 import { lookOf } from './walk.js';
@@ -31,7 +32,7 @@ export class Start {
     const a = this.app, T = a.together, w = a.W, h = a.H, B = h - a.safeB - 8; if (this.P.name && !this.P.bg) this.page = 'bg'; if (this.page === 'bg' || this.page === 'look') return this.big(g, B);
     const gy = Math.round(h * 0.44); this.o.back(g, w, gy, h, this.t); g.fillStyle = PANEL; g.fillRect(0, gy, w, h - gy); g.fillStyle = INK; g.fillRect(0, gy, w, 2);
     const ty = Math.max(a.safeT + 12, Math.round(h * 0.06)); this.o.title.forEach((l, i) => { text(g, l, w / 2, ty + i * 27, CREAM, { align: 0.5, size: 3, outline: '#12303c' }); text(g, l, w / 2, ty + i * 27, '#ffe9a8', { align: 0.5, size: 3, shadow: '#c0762c' }); }); if (this.o.sub) text(g, this.o.sub, w / 2, ty + this.o.title.length * 27 + 2, '#e4eef0', { align: 0.5, outline: INK });
-    const it = T?.phase === 'in' && T.net.mate, dx = it ? 17 : 0, by = gy - 14;
+    const it = T?.phase === 'in' && T.net.mate, dx = it ? 17 : 0, by = gy - FEET;
     for (const [m, x, n, mate] of [[this.P, w / 2 - dx, this.P.name], ...(it ? [[it, w / 2 + dx, it.name, 1]] : [])]) { const s = person(lookOf(m), 'down', 0); g.fillStyle = 'rgba(8,16,24,.4)'; g.beginPath(); g.ellipse(x, by, 8, 3, 0, 0, 7); g.fill(); if (mate && T.net.state !== 'here') g.globalAlpha = 0.45; g.drawImage(s.img, Math.round(x - s.ax), Math.round(by - s.ay)); g.globalAlpha = 1; if (n) text(g, n, x + (it ? (mate ? 10 : -10) : 0), by - 50, CREAM, { align: 0.5, outline: INK }); }
     const x = 14, bw = w - 28, rows = [], Q = this.o.slots; let y = gy + 10; const say = (s, c = CREAM) => { for (const l of wrap(s, bw)) { text(g, l, w / 2, y, c, { align: 0.5 }); y += 11; } y += 3; }, but = (id, label, color, fn, o = {}) => { rows.push([id, label, color, fn, o]); };
     const st = T.phase, N = T.net, q = ['slot', 'points'].includes(this.page) ? Q.info(this.at) : null, back = p => but('bk', 'Back', 'slate', () => { T.note = ''; this.page = p; }), sat = async p => { if (await p) this.show(Q.at(N.code)); }; if (['slot', 'points'].includes(this.page) && !q) this.page = 'main';

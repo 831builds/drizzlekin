@@ -14,6 +14,7 @@ import { glow } from './light.js';
 import { cleanName } from './together.js';
 import { TOP } from './battle.js';
 import { canGrow, openGrow } from './grow.js';
+import { openTalkLesson } from './talklesson.js';
 import { CARD3, GROW } from './words3.js';
 const dark = '#3a2a20', mid = '#8a6c4c', shade = (g, a, k = 0.62) => { g.fillStyle = `rgba(8,16,24,${k})`; g.fillRect(0, 0, a.W, a.H); };
 const face = (g, m, x, y, w, h, o = {}) => { const k = KIN[m.kind], s = kinSprite(m.kind, { size: (k.big ? 0.4 : k.tall ? 0.42 : 0.62) * (o.size || 1), frame: o.frame || 0 }); g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.drawImage(s.img, Math.round(x + w / 2 - s.ax), Math.round(y + h - 2 - s.ay)); g.restore(); };
@@ -48,7 +49,7 @@ export function openMenu(a, start = 'crew', o = {}) { // o: { pick, then } when 
     }
     function look(g, X, Y, W0, B) { outfit(a, g, X, Y, W0, B, S, t, () => { a.env.keepMe?.(); a.together?.hello(); }); }
     function opts(g, X, Y, W0, B) {
-      const c = [['snd', a.set.mute ? 'Sound is off' : 'Sound is on', () => a.setOpt('mute', !a.set.mute)], ['ren', `Name: ${S.name || 'none'}`, () => a.env.ask({ title: 'What do they call you?', hint: 'Your friend sees this name', value: S.name, max: 12, ok: v => { const n = cleanName(v); if (!n) return false; S.name = n; a.env.keepMe?.(); a.together?.hello(); a.store(); return true; } })], ['save', 'Save now', () => a.store(false)], ...(a.env.canFull && !a.env.standalone ? [['fs', a.env.isFull() ? 'Leave full screen' : 'Go full screen', () => a.env.toggleFull()]] : []), ['home', 'Front page', () => { a.store(); close(); a.go('start', null, 'dark'); }]];
+      const c = [['snd', a.set.mute ? 'Sound is off' : 'Sound is on', () => a.setOpt('mute', !a.set.mute)], ['ren', `Name: ${S.name || 'none'}`, () => a.env.ask({ title: 'What do they call you?', hint: 'Your friend sees this name', value: S.name, max: 12, ok: v => { const n = cleanName(v); if (!n) return false; S.name = n; a.env.keepMe?.(); a.together?.hello(); a.store(); return true; } })], ['save', 'Save now', () => a.store(false)], ...(a.env.canFull && !a.env.standalone ? [['fs', a.env.isFull() ? 'Leave full screen' : 'Go full screen', () => a.env.toggleFull()]] : []), ...(a.voice?.net?.full ? [['talk', 'How to talk', () => { close(); openTalkLesson(a); }]] : []), ['home', 'Front page', () => { a.store(); close(); a.go('start', null, 'dark'); }]];
       c.forEach(([id, l, f], i) => a.button('o' + id, X, Y + i * 31, W0, 27, { label: l, color: i === 4 || id === 'home' ? 'slate' : 'cream' }, f)); let yy = Y + c.length * 31 + 6; text(g, 'What beats what', X, yy, dark); yy += 12;
       const E = Object.entries(ELEMENTS).filter(([k]) => k !== 'plain'); E.forEach(([k, e], i) => { const cx = X + (i % 2) * (W0 / 2), cy = yy + (i >> 1) * 12; if (cy > B - 9) return; icon(g, k, cx, cy - 1, e.dark); text(g, e.name, cx + 12, cy, dark); e.beats.forEach((q, j) => icon(g, q, cx + 58 + j * 13, cy - 1, ELEMENTS[q].dark)); });
     }
