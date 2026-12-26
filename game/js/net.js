@@ -41,7 +41,7 @@ export const pack = p => [Math.round(p.x), Math.round(p.y), DIRS.indexOf(p.d), p
 export const unpack = s => { const v = String(s).split(','); return v.length === 6 && [0, 1, 5].every(i => Number.isFinite(+v[i])) ? { x: +v[0], y: +v[1], d: DIRS[+v[2]] || 'down', w: +v[3], a: v[4], t: +v[5] / 1000 } : null; };
 
 export class Net {
-  constructor(fb, o = {}) { this.fb = fb; this.store = o.store || { room: () => null, sat() {} }; this.now = o.now || (() => performance.now() / 1000); this.on = {}; this.code = null; this.slot = null; this.online = false; this.offs = []; this.story = {}; this.wild = {}; this.stat = { sent: 0, dropped: 0, ping: null, resets: 0 }; }
+  constructor(fb, o = {}) { this.fb = fb; this.store = o.store || { room: () => null, sat() {} }; this.now = o.now || (() => performance.now() / 1000); this.on = {}; this.code = null; this.slot = null; this.online = false; this.offs = []; this.story = {}; this.era = { n: 0, tag: '', point: '' }; this.wild = {}; this.stat = { sent: 0, dropped: 0, ping: null, resets: 0 }; }
   say(k, ...v) { this.on[k]?.(...v); }
   get other() { return this.slot === 'a' ? 'b' : 'a'; }
   serverNow() { return Date.now() + (this.skew || 0); }
@@ -77,13 +77,13 @@ export class Net {
     w('on/' + o, v => { if (v === null) return; this.gone = v === 0; this.seen = this.now() - (this.seen === null ? Math.max(0, (this.serverNow() - v) / 1000) : 0); this.check(); });
     w('at/' + o, v => { const p = v && unpack(v); if (p) { this.track.push(p, this.now()); this.say('move', p); } });
     w('emo/' + o, v => { const [c, n] = String(v || '').split(','), first = this.emoSeen === null; if (v && n !== this.emoSeen) { this.emoSeen = n; if (!first || this.serverNow() - +n < 4000) this.say('emote', +c); } else if (!v) this.emoSeen = ''; });
-    w('story', v => { const old = this.story; this.story = v || {}; for (const k2 in this.story) if (!old[k2] || !this.told?.has(k2)) { (this.told ||= new Set()).add(k2); this.say('story', k2, this.story[k2]); } });
+    w('story', v => { const old = this.story, era = this.era.n; this.story = this.ofEra(v || {}); if (this.era.n !== era) this.say('era', this.era.n); this.storyIn = true; for (const k2 in this.story) if (!old[k2] || !this.told?.has(k2)) { (this.told ||= new Set()).add(k2); this.say('story', k2, this.story[k2]); } });
     w('wild', v => { this.wild = v || {}; this.say('wild', this.wild); });
-    w('talk', v => { this.talk = v; this.say('talk', v); }); w('ack/' + o, v => { this.acked = v; this.say('ack', v); }); w('vote', v => { this.votes = v || {}; this.say('vote', this.votes); });
+    w('talk', v => { this.talk = v; this.say('talk', v); }); w('ack/' + o, v => { this.acked = v; this.say('ack', v); }); w('vote', v => { this.votes = this.ofEra(v || {}, true); this.say('vote', this.votes); });
     w('ask/' + o, v => { let q = null; try { q = JSON.parse(v); } catch { /* none */ } if (q && q.id !== this.askSeen) { this.askSeen = q.id; if (this.serverNow() - q.t < 30000) this.say('ask', q); } }); w('ans/' + o, v => { const [id, y] = String(v || '').split(','); if (id && id === this.asked) { this.asked = null; this.say('answer', id, y === '1'); } });
     if (this.online) await this.arrive(); return { code, slot };
   }
-  leave() { this.offs.forEach(f => f()); this.offs = []; if (this.code) { try { this.fb.set(this.room('on/' + this.slot), 0).catch(() => {}); } catch { /* gone */ } } this.code = this.slot = null; this.story = {}; this.told = null; this.full = false; this.wild = {}; this.votes = {}; this.mate = null; this.asked = null; this.sentPos = null; this.state = 'none'; this.track = null; }
+  leave() { this.offs.forEach(f => f()); this.offs = []; if (this.code) { try { this.fb.set(this.room('on/' + this.slot), 0).catch(() => {}); } catch { /* gone */ } } this.code = this.slot = null; this.story = {}; this.era = { n: 0, tag: '', point: '' }; this.storyIn = false; this.told = null; this.full = false; this.wild = {}; this.votes = {}; this.mate = null; this.asked = null; this.sentPos = null; this.state = 'none'; this.track = null; }
   async arrive() { // also after every lost connection
     const F = this.fb, on = this.room('on/' + this.slot);
     try { await F.onDisconnect(on).set(0); this.beatOut = null; this.nextBeat = 0; this.dirty = true; if (this.info) await F.set(this.room('me/' + this.slot), JSON.stringify(this.info)); this.tick(); } catch { /* the next connection tries again */ }
@@ -111,14 +111,33 @@ export class Net {
   partner() { return this.track && this.state !== 'none' ? this.track.view(this.now()) : null; }
   emote(i) { if (this.code && this.online) this.fb.set(this.room('emo/' + this.slot), i + ',' + Math.round(this.serverNow())).catch(() => {}); }
   // --- shared story: each step is written once, by whoever gets there first. Resolves to true for the one who did it. ---
-  async mark(step, v) { try { await this.fb.set(this.room('story/' + step), { by: this.slot, at: this.fb.serverTimestamp(), ...(v === undefined ? {} : { v: String(v) }) }); return true; } catch (e) { if (denied(e)) return false; throw e; } }
+  // Steps can't be taken back, so going back to a restore point starts a new "era" instead: a fresh set of steps under
+  // a tag of its own. The step go_1 says what the first new era is called and which point it came from, go_2 the second.
+  ofEra(all, votes = false) {
+    if (!votes) {
+      const latest = Math.max(0, ...Object.keys(all).filter(k => /^go_\d+$/.test(k)).map(k => +k.slice(3)));
+      const [tag, point] = latest ? all['go_' + latest].v.split('|') : ['', ''];
+      this.era = { n: latest, tag, point };
+    }
+    const mine = Object.entries(all).filter(([k]) => this.era.tag ? k.startsWith(this.era.tag + '~') : !/~|^go_/.test(k));
+    return Object.fromEntries(mine.map(([k, v]) => [this.era.tag ? k.slice(this.era.tag.length + 1) : k, v]));
+  }
+  inEra(name) { return this.era.tag ? `${this.era.tag}~${name}` : name; }
+  // All in one write, so a dropped line can't leave half a story behind. False when the other phone was first.
+  async newEra(point, steps) {
+    const tag = rand(4), stamp = { by: this.slot, at: this.fb.serverTimestamp() };
+    const write = { [`story/go_${this.era.n + 1}`]: { ...stamp, v: `${tag}|${point}` } };
+    for (const step of steps) write[`story/${tag}~${step}`] = stamp;
+    try { await this.fb.update(this.r(`rooms/${this.code}`), write); return true; } catch (e) { if (denied(e)) return false; throw e; }
+  }
+  async mark(step, v) { try { await this.fb.set(this.room('story/' + this.inEra(step)), { by: this.slot, at: this.fb.serverTimestamp(), ...(v === undefined ? {} : { v: String(v) }) }); return true; } catch (e) { if (denied(e)) return false; throw e; } }
   // --- the same wild monsters for both: whoever touches one first starts its fight, the other one joins it ---
   async claimWild(id, fight, n = (this.wild[id]?.n || 0) + 1) { try { await this.fb.set(this.room('wild/' + id), { by: this.slot, n, f: fight, t: this.serverNow() }); return true; } catch (e) { if (denied(e)) return false; throw e; } }
   // --- talks both see. The one who started it leads, the other phone follows line by line. ---
   async lead(id, i, p = '') { try { await this.fb.set(this.room('talk'), { by: this.slot, id, i, p }); return true; } catch (e) { if (denied(e)) return false; throw e; } }
   async endTalk() { try { await this.fb.set(this.room('talk'), null); } catch { /* already gone */ } }
   ack(id) { return this.fb.set(this.room('ack/' + this.slot), id + '~' + rand(4)).catch(() => {}); }
-  async vote(q, n) { try { await this.fb.set(this.room(`vote/${q}/${this.slot}`), n); } catch (e) { if (!denied(e)) throw e; } }
+  async vote(q, n) { try { await this.fb.set(this.room(`vote/${this.inEra(q)}/${this.slot}`), n); } catch (e) { if (!denied(e)) throw e; } }
   // --- "want to join?" ---
   ask(kind, what) { const id = newId(); this.asked = id; this.fb.set(this.room('ask/' + this.slot), JSON.stringify({ id, kind, what, t: Math.round(this.serverNow()) })).catch(() => {}); return id; }
   answer(id, yes) { return this.fb.set(this.room('ans/' + this.slot), id + ',' + (yes ? 1 : 0)).catch(() => {}); }

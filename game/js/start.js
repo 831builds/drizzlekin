@@ -8,6 +8,7 @@ import { AREAS } from './areas.js';
 import { readLink } from './net.js';
 import { span, when } from './slots.js';
 import { GUYS } from './data.js';
+import { pointsOf, placeOf } from './restore.js';
 const WHO = { fish: { ...GUYS.fish, col: 'teal' }, guitar: { ...GUYS.guitar, col: 'plum' } };
 export class Start {
   constructor(app, o) { this.app = app; this.o = o; this.t = 0; this.page = 'main'; this.at = -1; this.pending = null; }
@@ -33,7 +34,7 @@ export class Start {
     const it = T?.phase === 'in' && T.net.mate, dx = it ? 17 : 0, by = gy - 14;
     for (const [m, x, n, mate] of [[this.P, w / 2 - dx, this.P.name], ...(it ? [[it, w / 2 + dx, it.name, 1]] : [])]) { const s = person(lookOf(m), 'down', 0); g.fillStyle = 'rgba(8,16,24,.4)'; g.beginPath(); g.ellipse(x, by, 8, 3, 0, 0, 7); g.fill(); if (mate && T.net.state !== 'here') g.globalAlpha = 0.45; g.drawImage(s.img, Math.round(x - s.ax), Math.round(by - s.ay)); g.globalAlpha = 1; if (n) text(g, n, x + (it ? (mate ? 10 : -10) : 0), by - 50, CREAM, { align: 0.5, outline: INK }); }
     const x = 14, bw = w - 28, rows = [], Q = this.o.slots; let y = gy + 10; const say = (s, c = CREAM) => { for (const l of wrap(s, bw)) { text(g, l, w / 2, y, c, { align: 0.5 }); y += 11; } y += 3; }, but = (id, label, color, fn, o = {}) => { rows.push([id, label, color, fn, o]); };
-    const st = T.phase, N = T.net, q = this.page === 'slot' ? Q.info(this.at) : null, back = p => but('bk', 'Back', 'slate', () => { T.note = ''; this.page = p; }), sat = async p => { if (await p) this.show(Q.at(N.code)); }; if (this.page === 'slot' && !q) this.page = 'main';
+    const st = T.phase, N = T.net, q = ['slot', 'points'].includes(this.page) ? Q.info(this.at) : null, back = p => but('bk', 'Back', 'slate', () => { T.note = ''; this.page = p; }), sat = async p => { if (await p) this.show(Q.at(N.code)); }; if (['slot', 'points'].includes(this.page) && !q) this.page = 'main';
     if (!this.P.name) { say('First things first.'); but('name', 'Pick a name', 'gold', () => this.askName(), { main: 1 }); }
     else if (this.page === 'main' || this.page === 'full') {
       if (this.page === 'full') { say('That link is for a new game, and all three slots are taken. Pick one to clear, or keep them all.', '#ffc48a'); }
@@ -45,7 +46,8 @@ export class Start {
       but('solo', 'Play alone', 'teal', () => { const id = Q.solo(this.at); this.play(id); }); back('main');
     } else if (this.page === 'join') {
       if (st === 'load') say(T.note, DIM); else { say('Once is enough. Both phones remember it.', DIM); but('mk', 'Make a private link', 'gold', async () => { Q.want = this.at; if (await T.make()) { this.show(Q.at(N.code)); this.share(); } }, { main: 1 }); but('code', 'Use our own code', 'teal', () => a.env.ask({ title: 'Your own code', hint: 'At least 6 letters or numbers. Both type the same one.', value: '', max: 40, ok: v => { Q.want = this.at; sat(T.code(v)); return true; } })); but('paste', 'Paste a link', 'slate', () => a.env.ask({ title: 'Paste the link', hint: '', value: '', max: 300, ok: v => { const l = readLink(v); if (!l) { T.note = 'That isn\'t one of our links.'; return false; } this.pending = l; this.take(); return true; } })); back('new'); }
-    } else if (this.page === 'joining') say(T.note || 'Joining...', DIM);
+    } else if (this.page === 'points') this.points(q, say, but);
+    else if (this.page === 'joining') say(T.note || 'Joining...', DIM);
     else if (q) {
       if (this.going) say('Getting your game...', DIM);
       else if (q.solo) but('go', q.S ? 'Keep playing' : 'Start', 'gold', () => this.play(q.id), { main: 1 });
@@ -55,11 +57,56 @@ export class Start {
       if (!this.going) {
         if (!q.solo && st === 'in' && (!N.full || N.state !== 'here')) but('share', 'Send the private link', 'teal', () => this.share()); but('you', 'Name and outfit', 'slate', () => { this.mid = 1; this.page = 'you'; });
         if (!q.solo && st === 'in' && N.full && N.state !== 'here') but('free', 'Friend has a new phone', 'slate', () => a.say('', [{ t: 'Free the other seat, so a new phone can sit down? The save stays.', pick: [['Free it', async () => { const ok = await N.freeSeat(); T.note = ok ? 'Done. Open the link on the new phone.' : 'Not yet. The old phone has to be off for a minute.'; }], ['No', () => {}]] }]));
+        if (q.S && (q.solo || st === 'in')) but('points', 'Earlier saves', 'slate', () => { T.note = ''; this.from0 = 0; this.page = 'points'; });
         but('wipe', 'Clear this game', 'slate', () => this.ask(this.at)); but('bk', 'Back', 'slate', () => { T.leave(); this.at = -1; this.mid = 0; this.page = 'main'; });
       }
     }
     if (T.note && st !== 'load' && st !== 'off') say(T.note, '#ffc48a');
     const n = rows.length, bh = Math.min(38, Math.floor((B - y - (n - 1) * 5) / Math.max(1, n))); rows.forEach(([id, label, color, fn, o], i) => { a.button(id, x, y + i * (bh + 5), bw, bh, { label, color, ...o, ...(bh < 28 ? { sub: undefined } : {}) }, fn); if (o.live) { g.fillStyle = '#74cc5c'; g.fillRect(x + bw - 12, y + i * (bh + 5) + 6, 5, 5); } });
+  }
+  // --- restore points: a list of places to go back to, a few at a time ---
+  points(q, say, but) {
+    const { together } = this.app;
+    const PER_PAGE = 4;
+    const all = pointsOf(q.id, this.o.slots.box);
+    const shown = all.slice(this.from0, this.from0 + PER_PAGE);
+
+    if (this.asking) say(`Asked ${together.name}...`, DIM);
+    else say(all.length ? 'Go back to which one?' : 'Nothing to go back to yet. The game keeps a point at the start of each chapter and at the last few big moments.');
+
+    if (!this.asking) {
+      shown.forEach((point, i) => {
+        const sub = `${placeOf(point)}, ${span(point.state.time)}, ${when(point.at)}`;
+        but('point' + i, point.name, point.kind === 'chapter' ? 'teal' : point.kind === 'back' ? 'plum' : 'slate', () => this.askPoint(q, point), { two: 1, sub });
+      });
+      if (all.length > PER_PAGE) but('more', 'More', 'slate', () => { this.from0 = this.from0 + PER_PAGE < all.length ? this.from0 + PER_PAGE : 0; });
+    }
+    but('bk', 'Back', 'slate', () => { together.note = ''; if (this.asking) together.asked = null; this.asking = false; this.page = 'slot'; });
+  }
+  askPoint(q, point) {
+    const { app } = this;
+    const { together, restore } = app;
+    const go = () => {
+      together.note = '';
+      if (q.solo) {
+        restore.goBack(q.id, point);
+        this.show(this.at);
+        together.note = 'You\'re back. Your other game is in the list too.';
+        return;
+      }
+      this.asking = true;
+      restore.ask(point, problem => {
+        if (!this.asking) return;
+        this.asking = false;
+        if (problem) together.note = problem;
+        else this.play(q.id);
+      });
+    };
+    const both = q.solo ? '' : ` ${together.name} goes back too, and gets asked first.`;
+    app.say('', [
+      { t: `Go back to "${point.name}"? That's ${span(point.state.time)} into the game.${both}` },
+      { t: 'The game you have now is kept in the list, so you can undo this.', pick: [['Go back', go], ['Never mind', () => {}]] },
+    ]);
   }
   ask(i) { // clearing a game asks twice
     const q = this.o.slots.info(i), a = this.app; if (!q) return; const who = q.solo ? 'your solo game' : `the game with ${q.mate || 'your friend'}`, more = q.solo ? 'That can\'t be undone.' : 'It only clears your side. Your friend keeps theirs, and the room stays.';

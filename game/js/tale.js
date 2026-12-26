@@ -77,7 +77,7 @@ export class Tale {
   }
   fromRoom(k, v) { if (!this.S || !this.room) return; this.apply(k, { mine: v.by === this.T.net.slot, late: this.T.net.serverNow() - v.at > 45000 }); }
   apply(k, o) {
-    const S = this.S, a = this.app; if (S.flags[k]) return; S.flags[k] = 1; if (k.startsWith('still_')) S.flags.still = 1;
+    const S = this.S, a = this.app; if (S.flags[k]) return; S.flags[k] = 1; a.restore?.step(k); if (k.startsWith('still_')) S.flags.still = 1;
     const E = {
       keys: () => { S.money += 11; if (!o.late) { sfx('cash'); a.tell('Keys, and $11', 3); } },
       still_smash: () => { this.join(makeKin('honkadove', 4)); if (!o.late) { sfx('smash'); this.say(W.STILLVOTE.smash, () => a.tell('Honkadove is with you now')); } },

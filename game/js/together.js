@@ -4,7 +4,7 @@ import { Net, readLink, newRoom, roomOf, settle } from './net.js';
 import { person } from './people.js';
 import { wrapUp } from './save.js';
 export const cleanName = t => String(t || '').replace(/[^A-Za-z0-9 .'-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
-export const BUILD = 8; // goes up with every release. Both phones have to be on the same one to play together
+export const BUILD = 9; // goes up with every release. Both phones have to be on the same one to play together
 const ME = 'me', IT = 'mate';
 
 export class Together {
@@ -45,6 +45,7 @@ this.o.ready?.(readLink(this.o.link?.get()));
     n.on.kicked = () => { if (this.phase !== 'in') return; const live = this.me && a.name !== 'start'; if (live) a.store(); this.leave(); this.note = 'That game is open in another window.'; if (live) { a.talk = a.over = null; a.go('start', null, 'dark'); } };
     n.on.talk = v => this.follow(v); n.on.ack = id => { if (this.lead?.wait && String(id).split('~')[0] === this.lead.id) this.lead.go(); };
     n.on.ask = q => this.invited(q); n.on.answer = (id, y) => { const f = this.asked; if (f?.id === id) { this.asked = null; f.then(y); } };
+    n.on.era = () => this.o.era?.();
     n.on.story = (k, v) => { if (v.by !== n.slot && this.me && v.v && this.me.recap?.[k] === undefined) { (this.me.recap ||= {})[k] = 1; if (n.serverNow() - v.at < 60000) a.tell(`${this.name}: ${v.v}`, 4); } this.o.story?.(k, v); };
   }
   // --- every frame ---
@@ -102,14 +103,25 @@ this.o.ready?.(readLink(this.o.link?.get()));
   }
   goBack(msg) { const a = this.app, S = a.state, b = this.back; this.watch = null; this.back = null; a.talk = null; a.talkEnd = a.time; if (b) a.fade = { t: 0, d: 0.45, how: 'dark', swap: () => { Object.assign(S, b); a.scenes.field.jumped?.(); if (msg) a.tell(msg, 3); } }; }
   // --- saves: on this phone every time, online at most every 15 seconds ---
-  async online(S) { if (this.phase !== 'in' || S.slot !== this.net.code) return; const t = Date.now(); if (t - (this.savedT || 0) < 15000) { clearTimeout(this.saveLater); this.saveLater = setTimeout(() => { if (this.app.state) this.online(this.safe(this.app.state)); }, 15200 - (t - this.savedT)); return; } this.savedT = t; try { await this.net.save(JSON.stringify(wrapUp(S))); this.savedOK = true; } catch { this.savedT = t - 10000; } }
+  async online(S) { if (this.phase !== 'in' || S.slot !== this.net.code) return; const t = Date.now(); if (t - (this.savedT || 0) < 15000) { clearTimeout(this.saveLater); this.saveLater = setTimeout(() => { if (this.app.state) this.online(this.safe(this.app.state)); }, 15200 - (t - this.savedT)); return; } this.savedT = t; try { await this.net.save(JSON.stringify({ ...wrapUp(S), points: this.app.restore?.chapters(S.slot) })); this.savedOK = true; } catch { this.savedT = t - 10000; } }
   async best(slot, local, upgrade) { // the newer of this phone's save and the online one, by how long it was played
-    try { const o = await Promise.race([this.net.load(), new Promise(r => setTimeout(r, 6000))]), d = o && upgrade(JSON.parse(o.d)); if (d?.newer) return d; if (d && !local?.newer && d.state.slot === slot && (!local || (d.state.time || 0) > (local.state.time || 0))) return d; } catch { /* no signal: the phone's own copy will do */ } return local;
+    try { const o = await Promise.race([this.net.load(), new Promise(r => setTimeout(r, 6000))]), all = o && JSON.parse(o.d), d = o && upgrade(all); if (d && all.points) d.points = all.points; if (d?.newer) return d; if (d && !local?.newer && d.state.slot === slot && (!local || newer(d.state, local.state))) return d; } catch { /* no signal: the phone's own copy will do */ } return local;
   }
   safe(S) { return this.back ? { ...S, ...this.back } : S; } // a save made while watching keeps the real spot
   // --- "want to join?" ---
   invite(kind, what, then) { if (!this.here) return then(null); this.asked = { id: this.net.ask(kind, what), then }; this.app.tell(`Asked ${this.name}`); }
-  invited(q) { const a = this.app; if (!this.me || a.over || a.fade || a.talk || a.name !== 'field') { this.net.answer(q.id, false); return; } sfx('alert'); a.say('', [{ t: `${this.name} ${q.what}. Want to join?`, pick: [['I\'m in', () => { this.net.answer(q.id, true); if (q.kind === 'trade') this.o.trade?.(); else this.go(this.o.free); }], ['Not now', () => this.net.answer(q.id, false)]] }]); }
+  askedBack(q) { // your friend wants both of you to go back to a restore point
+    const a = this.app;
+    if (a.over || a.fade || a.talk || !['field', 'start'].includes(a.name)) return this.net.answer(q.id, false);
+    sfx('alert');
+    a.say('', [
+      { t: `${this.name} ${q.what}.` },
+      { t: 'You\'d both go. Where you are now is kept, so you can undo it.', pick: [['Go back together', () => this.net.answer(q.id, true)], ['Stay here', () => this.net.answer(q.id, false)]] },
+    ]);
+  }
+  invited(q) { const a = this.app; if (q.kind === 'back') return this.askedBack(q); if (!this.me || a.over || a.fade || a.talk || a.name !== 'field') { this.net.answer(q.id, false); return; } sfx('alert'); a.say('', [{ t: `${this.name} ${q.what}. Want to join?`, pick: [['I\'m in', () => { this.net.answer(q.id, true); if (q.kind === 'trade') this.o.trade?.(); else this.go(this.o.free); }], ['Not now', () => this.net.answer(q.id, false)]] }]); }
 }
+// Which save is further on. After going back you've played less, but it's still the newer game.
+const newer = (a, b) => (a.era || 0) !== (b.era || 0) ? (a.era || 0) > (b.era || 0) : (a.time || 0) > (b.time || 0);
 export const near = (p, free, area) => { for (const [x, y] of [[20, 2], [-20, 2], [0, 18], [0, -18], [30, 10], [-30, 10], [14, 0], [-14, 0]]) if (!free || free(p.x + x, p.y + y, area)) return [p.x + x, p.y + y]; return [p.x, p.y]; };
 export { settle, ME, IT, wrap, box, DIM, PAPER };

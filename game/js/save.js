@@ -19,6 +19,34 @@ export function write(state, s = mine()) {
   } catch { return false; }
 }
 export function read(slot = 'solo', s = mine()) { for (const k of ['', '.before', ...Array.from({ length: VERSION - 1 }, (_, i) => '.v' + (VERSION - 1 - i))]) { try { const d = upgrade(JSON.parse(s.getItem(KEY + slot + k))); if (d) return d; } catch { /* try the older one */ } } return null; }
-export function clear(slot = 'solo', s = mine()) { try { for (const k of ['', '.before', ...Array.from({ length: VERSION }, (_, i) => '.v' + i)]) s.removeItem(KEY + slot + k); } catch { /* nothing to clear */ } }
+
+// --- restore points (restore.js decides which ones there are). Kept beside the save, never inside it. ---
+export function readPoints(slot, s = mine()) {
+  try {
+    const list = JSON.parse(s.getItem(KEY + slot + '.points'));
+    return Array.isArray(list) ? list.filter(p => upgrade(p) && !upgrade(p).newer) : [];
+  } catch {
+    return [];
+  }
+}
+export function writePoints(slot, points, s = mine()) {
+  try {
+    s.setItem(KEY + slot + '.points', JSON.stringify(points));
+    return true;
+  } catch {
+    return false; // the phone is full or blocks saving. The game itself is saved apart from this
+  }
+}
+// The copy from before chapter two came out, as it was then
+export function beforeUpdate(slot, s = mine()) {
+  try {
+    const old = JSON.parse(s.getItem(KEY + slot + '.v2'));
+    return old?.state?.flags ? old : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clear(slot = 'solo', s = mine()) { try { for (const k of ['', '.before', '.points', ...Array.from({ length: VERSION }, (_, i) => '.v' + i)]) s.removeItem(KEY + slot + k); } catch { /* nothing to clear */ } }
 export function settings() { try { return JSON.parse(mine().getItem(SET)) || {}; } catch { return {}; } }
 export function saveSettings(s) { try { mine().setItem(SET, JSON.stringify(s)); } catch { /* fine without */ } }
