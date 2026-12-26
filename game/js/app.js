@@ -93,13 +93,23 @@ export class App {
   key(k, on) {
     if (on) unlock();
     if (on && !this.keys.has(k)) {
+      this.keyed = true; // somebody has a keyboard: buttons start showing their keys
       const act = k === 'Enter' || k === ' ' || k === 'e';
-      if (this.fade) { /* wait */ } else if (this.talk && act) this.nextLine();
-      else if (this.over) { if (k === 'Escape') this.over.close?.(); else if (act) this.hot.findLast(h => h.main)?.fn(); }
+      if (this.fade) { /* wait */ }
+      else if (this.over) { if (this.over.key?.(k)) { /* done */ } else if (k === 'Escape') this.over.close?.(); else if (act) this.hot.findLast(h => h.main)?.fn(); else if (/^[1-9]$/.test(k)) this.press('vote' + (k - 1)); }
+      else if (this.talk) this.talkKey(k, act);
       else if (k === 'q' && (this.name === 'field' || this.name === 'fight')) this.emotes.open = !this.emotes.open;
       else this.scene?.key?.(k, act);
     }
     if (on) this.keys.add(k); else this.keys.delete(k);
+  }
+  press(id) { const h = this.hot.findLast(q => q.id === id); if (h) h.fn(); return !!h; } // a key that stands in for a button: only works while that button is on screen
+  talkKey(k, act) {
+    const t = this.talk, l = t.L[t.i], n = l.pick && t.n >= l.t.length ? l.pick.length : 0; if (!n) { if (act) this.nextLine(); return; }
+    const d = k === 'ArrowUp' || k === 'w' ? -1 : k === 'ArrowDown' || k === 's' ? 1 : 0;
+    if (d) { t.k = t.k === undefined ? (d > 0 ? 0 : n - 1) : (t.k + d + n) % n; sfx('tap'); }
+    else if (/^[1-9]$/.test(k)) this.press('pick' + (k - 1));
+    else if (act && t.k !== undefined) this.press('pick' + t.k); // Enter alone never picks for you, so racing through a talk is safe
   }
   held(id) { for (const p of this.ptr.values()) if (p.hot === id) return true; return false; }
 
@@ -116,6 +126,7 @@ export class App {
     if (o.label) { const lx = o.icon && !o.stack ? x + 18 + (o.left ? 0 : (w - 24 - textW(o.label)) / 2) : x + w / 2; text(g, o.label, lx, o.stack ? ty + 15 : o.sub ? ty + Math.max(4, (h - 24) / 2) : ty + (h - 9) / 2, ink, { shadow: sh, align: o.icon && !o.stack ? 0 : 0.5 }); }
     if (o.sub) text(g, o.sub, o.icon && !o.stack ? x + 6 : x + w / 2, ty + Math.max(4, (h - 24) / 2) + 12, dark ? '#7a6244' : '#f0e6d0', { align: o.icon && !o.stack ? 0 : 0.5 });
     if (o.off) { g.globalAlpha = 0.5; slab(g, x, y, w, h, '#16222c'); g.globalAlpha = 1; if (o.offText) { text(g, o.offText, x + w - 5, ty + 17, CREAM, { align: 1, outline: INK }); } }
+    if (o.key && this.keyed) { const kw = textW(o.key) + 4; slab(g, x - 1, y - 2, kw, 10, INK, 1); text(g, o.key, x + 1, y, GOLD); }
     this.area(id, x, y, w, h, () => { if (o.off) { sfx('no'); o.why && this.tell(o.why); return; } if (!o.quiet) sfx('tap'); fn(); }, { main: o.main });
   }
   panel() { // the control area
@@ -146,7 +157,7 @@ export class App {
     this.panel();
     if (l.pick && done) {
       const n2 = l.pick.length, bh = 28, y0 = this.viewH + (this.panelH - this.safeB - n2 * (bh + 6)) / 2;
-      l.pick.forEach((p, i) => this.button('pick' + i, 16, y0 + i * (bh + 6), this.W - 32, bh, { label: p[0], color: i ? 'slate' : 'teal', main: !i }, () => { this.talk = null; p[1]?.(); }));
+      l.pick.forEach((p, i) => this.button('pick' + i, 16, y0 + i * (bh + 6), this.W - 32, bh, { label: p[0], color: i ? 'slate' : 'teal', main: !i, sel: t.k === i, key: String(i + 1) }, () => { this.talk = null; p[1]?.(); }));
     } else if (t.watch) { text(g, `${t.watch} is reading`, this.W / 2, this.viewH + (this.panelH - this.safeB) / 2 - 5, DIM, { align: 0.5 });
     } else {
       if (done && this.time % 0.8 < 0.5) { g.fillStyle = '#b05a30'; for (let i = 0; i < 4; i++) g.fillRect(this.W - 20 + i, y + h - 9 + i, 7 - i * 2, 1); }

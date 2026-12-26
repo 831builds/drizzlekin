@@ -107,7 +107,15 @@ export function openPick(a, done) {
   } };
 }
 export function openVote(a, q, opts, done) {
-  a.over = { close() {}, draw(g) { shade(g, a, 0.55); const w = a.W, y = a.viewH - 60, two = a.tale.full; box(g, 6, y, w - 12, 50); label(g, q, 18, y + 10, w - 36, dark); if (two) text(g, 'You both vote. A tie is a coin flip.', 18, y + 32, mid); a.panel(); opts.forEach((o, i) => a.button('vote' + i, 16, a.viewH + 18 + i * 42, w - 32, 36, { label: o, color: i ? 'slate' : 'gold', main: !i }, () => done(i))); } };
+  let at = -1;
+  const key = k => { // arrows pick one, Enter takes it. Enter alone does nothing, so racing through the talk before can't vote for you
+    const n = opts.length, d = k === 'ArrowUp' || k === 'w' ? -1 : k === 'ArrowDown' || k === 's' ? 1 : 0;
+    if (d) { at = at < 0 ? (d > 0 ? 0 : n - 1) : (at + d + n) % n; sfx('tap'); return true; }
+    if (k !== 'Enter' && k !== ' ' && k !== 'e') return false;
+    if (at >= 0) a.press('vote' + at);
+    return true;
+  };
+  a.over = { close() {}, key, draw(g) { shade(g, a, 0.55); const w = a.W, y = a.viewH - 60, two = a.tale.full; box(g, 6, y, w - 12, 50); label(g, q, 18, y + 10, w - 36, dark); if (two) text(g, 'You both vote. A tie is a coin flip.', 18, y + 32, mid); a.panel(); opts.forEach((o, i) => a.button('vote' + i, 16, a.viewH + 18 + i * 42, w - 32, 36, { label: o, color: i ? 'slate' : 'gold', main: !i, sel: at === i, key: String(i + 1) }, () => done(i))); } };
 }
 
 // --- trading: each puts one on the table, both say yes, and the swap happens on both phones or not at all ---

@@ -111,6 +111,7 @@ export class Tale {
     if (this.busy || this.T?.lead || this.T?.watch || (this.stepping && this.app.time - this.stepping < 20)) return; const S = this.S, a = this.app, d = k => this.done(k), Z = AREAS[S.area].zones, inZ = z => z && S.x > z[0] && S.x < z[0] + z[2] && S.y > z[1] && S.y < z[1] + z[3];
     if (this.T?.pub) { if (this.T.net.mate?.bye) return afterBye(a); if (this.T.waiting) return; if (this.T.here && !S.tips.stranger) { S.tips.stranger = 1; a.tell(STRANGER.hint, 6); } }
     if (this.card) { const n = this.card; this.card = false; return openCard(a, n); }
+    if (d('keys') && S.area !== 'flat' && !S.tips.save) { S.tips.save = 1; return a.say('Saving', W.SAVING(!!this.room)); }
     if (d('keys') && !S.tips.book && G.t > 3 && !a.toast) { S.tips.book = 1; a.tell('Stuck? The book up top is your journal. It has hints.', 5); }
     if (this.lessonDue(G)) return openTalkLesson(a);
     if (this.river.events(G)) return;

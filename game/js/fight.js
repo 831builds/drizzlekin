@@ -13,6 +13,18 @@ import { BOX3 } from './art_kin3.js';
 import { BOX4 } from './art_kin4.js';
 import { CALLS } from './words3.js';
 import { speakerFace } from './stuff4.js';
+import { openHelp } from './help.js';
+
+const tall = {}; // how high a monster's picture reaches above its feet, measured once from the picture itself
+function tallOf(m) {
+  const id = m.kind + (m.wired ? '+' : '');
+  if (tall[id]) return tall[id];
+  const s = kinSprite(m.kind, { size: (KIN[m.kind].big ? 0.92 : 0.86) * (m.wired ? 1.2 : 1) });
+  const px = s.img.getContext('2d').getImageData(0, 0, s.w, s.h).data;
+  let top = 0;
+  while (top < s.h - 1 && !px.subarray(top * s.w * 4, (top + 1) * s.w * 4).some((v, n) => n % 4 === 3 && v)) top++;
+  return tall[id] = s.ay - top;
+}
 
 // A fight with nobody else in it, behind the same few functions as a shared one.
 export class SoloFight {
@@ -23,6 +35,7 @@ export class SoloFight {
 }
 export const kinTint = m => m.wired ? { k: 'wired', c: [150, 255, 120], t: 0.3 } : m.drained ? { k: 'gray', c: [128, 128, 136], t: 0.72 } : null;
 const EL = k => ELEMENTS[k];
+const WAY = { ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1], ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0] }, LETTER = { r: 'bonk', t: 'trick', b: 'bag', c: 'swap', g: 'guard', u: 'undo', Backspace: 'undo' };
 const WHY = { strong: 'Strong!', weak: 'Weak', high: 'High ground', low: 'From below', cover: 'In cover', soaked: 'Soaked', guard: 'Guarded', riff: 'Riff!', team: 'TEAM-UP!' };
 export class Fight {
   constructor(app) { this.app = app; this.tiles = new Map(); this.t = 0; }
@@ -152,7 +165,10 @@ export class Fight {
   up(p) { // a tap on the board
     if (this.busy || this.swapping || this.bagging) return;
     if (p.y > this.app.viewH || Math.hypot(p.x - p.x0, p.y - p.y0) > 14) return;
-    const c = this.pick(p.x, p.y), u = this.me, was = this.peek; if (!c) { this.peek = was?.go ? was : null; return; } this.peek = null; const o = B.unitAt(this.b, c.x, c.y); if (!u) return this.look2(c, false); // you can still read the board while you wait
+    const c = this.pick(p.x, p.y); if (c) this.tap(c); else if (!this.peek?.go) this.peek = null;
+  }
+  tap(c) { // a square, by finger, mouse or key
+    const u = this.me; this.peek = null; const o = B.unitAt(this.b, c.x, c.y); if (!u) return this.look2(c, false); // you can still read the board while you wait
     if (o && o.side === 'foe' && this.sel !== null) { const w = this.cant(u, o); if (w) return this.peek = { ...c, go: false, t: 0, why: 1, info: { title: 'Can\'t hit that one', lines: [w] } }, sfx('no'); }
     if (this.sel === 'bonk') return o && B.bonkTargets(this.b, u).includes(o) ? this.send({ type: 'bonk', id: o.id }) : this.cancel();
     if (this.sel === 'reel') return o && B.reelTargets(this.b, u).includes(o) ? this.step({ type: 'trick', id: o.id }) : this.cancel();
@@ -167,14 +183,36 @@ export class Fight {
     if (spot) return this.look2(c, true, spot.path);
     this.look2(c, false);
   }
+  // --- the same turn from a keyboard. Keys press the buttons you can see, so they can never do more than a finger could ---
+  key(k, act) {
+    const a = this.app, way = WAY[k], u = this.me; if (k === 'h' || k === '?') return a.press('help'); if (k === 'x') return a.press('flee');
+    if (this.busy) return; if (k === 'Escape' || (k === 'Backspace' && (this.peek || this.sel !== null || this.swapping || this.bagging))) { if (this.peek) { this.peek = null; sfx('back'); } else if (this.sel !== null) this.cancel(); else a.press('swx'); return; }
+    if (/^[1-9]$/.test(k)) { if (this.bagging) a.hot.filter(h => h.id.startsWith('it'))[k - 1]?.fn(); else a.press((this.swapping ? 'sw' : 'mv') + (k - 1)); return; }
+    if (!u || this.swapping || this.bagging) return;
+    if (LETTER[k]) { if (this.peek?.go) { this.peek = null; this.after = LETTER[k]; } else a.press(LETTER[k]); return; } // the small buttons come back once no square is picked
+    const T = this.throwAt();
+    if (way) {
+      if (typeof this.sel === 'number') return this.turnAim(way); if (T) { this.kt = (this.spotK + way[0] + way[1] + T.length) % T.length; sfx('tap'); return; }
+      const from = this.peek || u, x = clamp(from.x + way[0], 0, this.b.w - 1), y = clamp(from.y + way[1], 0, this.b.hgt - 1); if (x === from.x && y === from.y) return; this.tap({ x, y }); if (this.peek) this.peek.kb = 1; return;
+    }
+    if (!act) return; if (this.peek?.go) return this.goThere(); if (typeof this.sel === 'number') return this.aim ? this.fire() : a.tell('No target in reach'); if (T) return this.tap(T[this.spotK]);
+    if (this.peek) { sfx('no'); return a.tell(u.moved ? 'You already moved this turn' : 'You can\'t walk there'); } a.tell(u.moved ? '1 to 4 pick an attack' : 'Arrows pick a square, 1 to 4 pick an attack');
+  }
+  throwAt() { const u = this.me, T = !u ? [] : this.sel === 'bonk' ? B.bonkTargets(this.b, u) : this.sel === 'reel' ? B.reelTargets(this.b, u) : []; this.spotK = T.length ? (this.kt || 0) % T.length : 0; return T.length ? T : null; }
+  turnAim([dx, dy]) { // the nearest square this attack can take, that way
+    const o = this.aim || this.me, m = MOVES[B.movesOf(this.me)[this.sel]]; if (m.shape === 'ring') return; const far = p => Math.abs(p.x - o.x) * (dx ? 1 : 2) + Math.abs(p.y - o.y) * (dy ? 1 : 2);
+    const q = this.aims.filter(p => (p.x - o.x) * dx + (p.y - o.y) * dy > 0).sort((p, r) => far(p) - far(r))[0]; if (q) { this.aim = q; sfx('tap'); }
+  }
   cant(u, o) { // why the thing you've picked doesn't work on this one, or nothing when it does
     const b = this.b; if (typeof this.sel === 'number') return B.whyNot(b, u, this.sel, o);
     if (this.sel === 'bonk') return B.bonkTargets(b, u).includes(o) ? '' : B.dist(u, o) > 4 ? 'Too far. Rocks fly 4 squares.' : 'Still too lively. Wear it down first.';
     if (this.sel === 'reel') return B.reelTargets(b, u).includes(o) ? '' : B.dist(u, o) < 2 ? 'It\'s already next to you.' : 'Too far. The line is 5 squares long.'; return '';
   }
+  over(p, m) { return Math.max(this.app.safeT + 28, p[1] - tallOf(m) - 14); } // where the arrow goes: just above a monster's head
+  beside(g, s, p, m, c) { const w = textW(s) * 2, left = p[0] + 10 + w > this.app.W - 3; text(g, s, p[0] + (left ? -9 : 10), this.over(p, m) - 2, c, { align: left ? 1 : 0, size: 2, outline: INK }); } // a number next to the arrow, on whichever side has room
   drawAims(g, me) { // a green arrow over what you can hit from here, a red X over what you can't
-    const b = this.b; for (const o of b.units) { if (o.side !== 'foe' || !B.alive(o)) continue; const v = this.v.get(o.id); if (!v || v.a < 0.5) continue; const ok = !this.cant(me, o), p = this.foot(v), k = KIN[o.mon.kind], shown = this.sel === 'bonk' || (typeof this.sel === 'number' && this.aim && B.targets(b, me, this.sel, this.aim).includes(o));
-      const top = Math.max(this.app.safeT + 28, p[1] - (k.big ? 78 : k.tall ? 66 : 50)), x = Math.round(p[0]) - (ok && shown ? 25 : 0), y = Math.round(top + (ok ? Math.sin(this.t * 6) * 2 : 0)) - (ok && shown ? 0 : 0);
+    const b = this.b; for (const o of b.units) { if (o.side !== 'foe' || !B.alive(o)) continue; const v = this.v.get(o.id); if (!v || v.a < 0.5) continue; const ok = !this.cant(me, o), p = this.foot(v);
+      const x = Math.round(p[0]), y = Math.round(this.over(p, o.mon) + (ok ? Math.sin(this.t * 6) * 2 : 0));
       if (ok) { const R = [[-2, 0, 5], [-2, 1, 5], [-2, 2, 5], [-2, 3, 5], [-5, 4, 11], [-4, 5, 9], [-3, 6, 7], [-2, 7, 5], [-1, 8, 3], [0, 9, 1]]; g.fillStyle = INK; for (const [i, j, w] of R) g.fillRect(x + i - 1, y + j - 1, w + 2, 3); g.fillStyle = '#5ee05a'; for (const [i, j, w] of R) g.fillRect(x + i, y + j, w, 1); g.fillStyle = '#c8ffb4'; g.fillRect(x - 2, y, 1, 4); }
       else for (const [c, q] of [[INK, 1], ['#f04a3c', 0]]) { g.fillStyle = c; for (let i = -4; i <= 4; i++) for (const s of [1, -1]) g.fillRect(x + i - 1 - q, y + 4 + i * s - q, 3 + q * 2, 1 + q * 2); } }
   }
@@ -195,7 +233,7 @@ export class Fight {
   }
   look2(c, go, path = []) { this.peek = { ...c, go, path, t: 0, info: squareInfo(this.b, this.me, c), n: this.F.n }; sfx('tap'); }
   drawPeek(g) { // what the tapped square does, next to it
-    const q = this.peek, a = this.app; if (!q) return; if (this.busy || (this.sel !== null && !q.why) || (q.why && this.sel === null) || this.swapping || this.bagging || a.talk || a.over) { this.peek = null; return; } if (!q.go && q.t > 6) { this.peek = null; return; }
+    const q = this.peek, a = this.app; if (!q) return; if (this.busy || (this.sel !== null && !q.why) || (q.why && this.sel === null) || this.swapping || this.bagging || a.talk || a.over) { this.peek = null; return; } if (!q.go && q.t > 6 && !q.kb) { this.peek = null; return; }
     if (q.go) {
       if (!this.reach().some(r => r.x === q.x && r.y === q.y)) { this.peek = null; return; } // your friend took that square
       this.drawPath(g);
@@ -255,13 +293,14 @@ export class Fight {
     if (this.rock) { const s = A.rock(2, 0.4); g.drawImage(s.img, Math.round(this.rock[0] - s.ax), Math.round(this.rock[1] - 4)); }
     for (const p of this.fx) { const k = p.t / p.d, c = { ember: ['#fff0a8', '#fa9c34', '#c8401c'], moss: ['#ccec8a', '#5cb044', '#24602c'], storm: ['#ffffff', '#8cc8f4', '#4474b4'], stone: ['#dcdcd4', '#91959a', '#5e4f4c'], plain: ['#ffffff', '#eedcb4', '#a08c70'], tide: ['#e4fbff', '#5cc0e4', '#1f6ca0'], rust: ['#ffd8a0', '#d0784c', '#6a3420'], grime: ['#e8e08c', '#a8a044', '#525018'], haze: ['#f4ecff', '#c0a8dc', '#7c649c'], noise: ['#ffffff', '#ec78b0', '#9c3470'], zap: ['#ffffff', '#c8ff6c', '#58c83c'] }[p.el][Math.min(2, Math.floor(k * 3))]; g.fillStyle = c; g.fillRect(Math.round(p.x), Math.round(p.y), p.r, p.r); }
     for (const n of this.nums) { const v = n.id ? this.v.get(n.id) : null, p = v ? this.foot(v) : [this.sx(n.x) + 15, this.sy(n.x, n.y) + 14], k = Math.min(1, n.t * 5), y = p[1] - 40 - k * 8 - n.t * 5, big = v && KIN[b.units.find(u => u.id === n.id).mon.kind].big ? 22 : 0, X = clamp(p[0], 26, a.W - 26), Y = Math.max(a.safeT + 26, y - big); if (n.t > 1) g.globalAlpha = 1 - (n.t - 1) / 0.25; if (n.n) text(g, n.n, X, Y, n.c, { align: 0.5, size: n.s, outline: INK }); n.notes.slice(0, 2).forEach((q, i) => { const w = textW(q) / 2; text(g, q, clamp(X, w + 4, a.W - w - 4), Y + (n.n ? 17 : 4) + i * 10, n.nc || (q === 'Weak' || q === 'In cover' || q === 'Guarded' ? '#bcd0dc' : GOLD), { align: 0.5, outline: INK }); }); g.globalAlpha = 1; }
-    if (me && this.aim && typeof this.sel === 'number') for (const o of B.targets(b, me, this.sel, this.aim)) { const d = B.damage(b, me, this.sel, o), p = this.foot(this.v.get(o.id)), big = KIN[o.mon.kind].big ? 24 : 0, X = clamp(p[0], 26, a.W - 26), Y = Math.max(a.safeT + 26, p[1] - 54 - big); text(g, '-' + d.n, X, Y, d.n >= o.mon.hp ? GOLD : '#fff', { align: 0.5, size: 2, outline: INK }); const w = d.why.filter(q => q !== 'low')[0]; if (w) text(g, WHY[w], clamp(X, 30, a.W - 30), Y - 10, GOLD, { align: 0.5, outline: INK }); }
+    if (me && this.aim && typeof this.sel === 'number') for (const o of B.targets(b, me, this.sel, this.aim)) { const d = B.damage(b, me, this.sel, o), p = this.foot(this.v.get(o.id)), X = p[0], Y = this.over(p, o.mon) - 3; this.beside(g, '-' + d.n, p, o.mon, d.n >= o.mon.hp ? GOLD : '#fff'); const w = d.why.filter(q => q !== 'low')[0]; if (w) text(g, WHY[w], clamp(X, 30, a.W - 30), Y - 10, GOLD, { align: 0.5, outline: INK }); }
     if (me && this.sel !== null) this.drawAims(g, me);
-    if (me && this.sel === 'bonk') for (const o of B.bonkTargets(b, me)) { const p = this.foot(this.v.get(o.id)); text(g, Math.round(B.bonkChance(o) * 100) + '%', p[0], p[1] - 52, '#fff', { align: 0.5, size: 2, outline: INK }); }
+    if (me && a.keyed && this.throwAt()) { const o = this.throwAt()[this.spotK]; g.strokeStyle = GOLD; g.lineWidth = 2; g.strokeRect(this.sx(o.x) + 1, this.sy(o.x, o.y) + 1, BW - 2, BH - 2); }
+    if (me && this.sel === 'bonk') for (const o of B.bonkTargets(b, me)) { const p = this.foot(this.v.get(o.id)); this.beside(g, Math.round(B.bonkChance(o) * 100) + '%', p, o.mon, '#fff'); }
     for (const u of b.units) if (u.mon.wired && B.alive(u) && Math.random() < 0.3) { const v = this.v.get(u.id), p = v && this.foot(v); if (p) this.spark(p[0] + Math.random() * 30 - 15, p[1] - 10 - Math.random() * 24, 'zap', 1, 40); }
     for (const u of b.units) if (u.owner && B.alive(u)) { const v = this.v.get(u.id); if (v && v.a > 0.5) { const p = this.foot(v); a.emotes.over(g, u.owner === this.by ? 'me' : 'mate', p[0], p[1] - 47 - v.z); if (!a.emotes.on.size) a.voice?.over(g, u.owner === this.by ? 'me' : 'mate', p[0], p[1] - 42 - v.z); } }
     g.restore();
-    this.order(g); this.logline(g); this.drawCall(g); this.drawPeek(g); this.controls(g);
+    this.order(g); this.logline(g); this.drawCall(g); this.drawPeek(g); this.controls(g); if (this.after) { const q = this.after; this.after = null; a.press(q); }
   }
   flame(g, x, y) { for (let i = 0; i < 5; i++) { const h = 8 + Math.sin(this.t * 9 + i * 2) * 3 + (i === 2 ? 4 : 0), X = Math.round(x - 11 + i * 5); g.fillStyle = '#c8401c'; g.fillRect(X - 1, y - h, 5, h); g.fillStyle = '#fa9c34'; g.fillRect(X, y - h + 2, 3, h - 2); g.fillStyle = '#ffe9a0'; g.fillRect(X + 1, y - h * 0.5, 1, h * 0.5); } }
   unit(g, u, v) {
@@ -291,8 +330,9 @@ export class Fight {
     const a = this.app, b = this.b, s = this.F.s, y = a.safeT + 3, list = b.units.filter(u => B.alive(u)).sort((p, q) => (p.side === 'foe') - (q.side === 'foe') || (q.owner === this.by) - (p.owner === this.by)); let x = 5;
     for (const u of list.slice(0, 5)) { const went = u.side === 'ally' && s.acted[u.owner], w = 22; g.globalAlpha = went ? 0.5 : 1; slab(g, x, y, w, 18, INK, 2); slab(g, x + 1, y + 1, w - 2, 16, u.side === 'foe' ? '#7c3428' : u.owner === this.by ? '#2a5c84' : '#3c6a4a', 2); const k = KIN[u.mon.kind], q = kinSprite(u.mon.kind, { size: k.big ? 0.26 : k.tall ? 0.27 : 0.36, tint: kinTint(u.mon) }); g.save(); g.beginPath(); g.rect(x + 1, y + 1, w - 2, 16); g.clip(); g.drawImage(q.img, Math.round(x + w / 2 - q.ax), Math.round(y + 17 - q.ay)); g.restore(); g.globalAlpha = 1; { const f = clamp((this.v.get(u.id)?.hp ?? u.mon.hp) / statsOf(u.mon).hp, 0, 1); g.fillStyle = INK; g.fillRect(x + 1, y + 18, w - 2, 4); g.fillStyle = hpCol(f); g.fillRect(x + 2, y + 19, Math.max(1, Math.round((w - 4) * f)), 2); } if (went) { g.fillStyle = '#9cf07c'; g.fillRect(x + w - 8, y + 11, 2, 2); g.fillRect(x + w - 6, y + 13, 2, 2); g.fillRect(x + w - 4, y + 9, 2, 4); } x += w + 3; }
     text(g, 'Round ' + b.round, a.W - 32, y + 6, CREAM, { align: 1, outline: INK });
-    if (!this.info.boss) a.button('flee', a.W - 27, y - 1, 23, 20, { icon: 'exit', color: 'slate' }, () => a.say('', [{ t: this.mate ? `Slip out? ${this.mateName} stays in.` : 'Slip out of this fight?', pick: [['Slip out', () => this.flee()], ['Stay', null]] }]));
-    else if (this.F.solo) a.button('flee', a.W - 27, y - 1, 23, 20, { icon: 'exit', color: 'slate' }, () => a.say('', [{ t: 'Back off? It\'ll be right here when you\'re ready.', pick: [['Back off', () => { this.flee(); a.scenes.field.stepBack?.(this.info.story); }], ['Stay', null]] }]));
+    a.button('help', a.W - 27, y + 22, 23, 20, { label: '?', color: a.state?.tips.help ? 'slate' : 'gold', key: 'H', quiet: 1 }, () => openHelp(a, this));
+    if (!this.info.boss) a.button('flee', a.W - 27, y - 1, 23, 20, { icon: 'exit', color: 'slate', key: 'X' }, () => a.say('', [{ t: this.mate ? `Slip out? ${this.mateName} stays in.` : 'Slip out of this fight?', pick: [['Slip out', () => this.flee()], ['Stay', null]] }]));
+    else if (this.F.solo) a.button('flee', a.W - 27, y - 1, 23, 20, { icon: 'exit', color: 'slate', key: 'X' }, () => a.say('', [{ t: 'Back off? It\'ll be right here when you\'re ready.', pick: [['Back off', () => { this.flee(); a.scenes.field.stepBack?.(this.info.story); }], ['Stay', null]] }]));
   }
   drawCall(g) { // somebody yelling over a loudspeaker. It never waits for you
     const c = this.call, a = this.app; if (!c || c.left <= 0) return;
@@ -312,7 +352,7 @@ export class Fight {
     B.movesOf(u).forEach((key, i) => {
       const q = MOVES[key], x = 5 + (i % 2) * (bw + gap), y = y1 + (i >> 1) * (bh + gap), cd = u.cd[i], sel = this.sel === i;
       const sub = sel ? (this.aim ? 'Tap again to use' : 'No target in reach') : `${q.pow} power${q.shape === 'ring' ? ', all around' : q.max > 1 ? `, reach ${q.max}` : ', close'}`;
-      a.button('mv' + i, x, y, bw, bh, { label: q.name, sub, icon: q.el, left: 1, color: q.el, sel, off: cd > 0, offText: `rests ${cd}`, why: `${q.name} is resting for ${cd} more turn${cd > 1 ? 's' : ''}` }, () => this.choose(i));
+      a.button('mv' + i, x, y, bw, bh, { label: q.name, sub, icon: q.el, left: 1, color: q.el, sel, key: String(i + 1), off: cd > 0, offText: `rests ${cd}`, why: `${q.name} is resting for ${cd} more turn${cd > 1 ? 's' : ''}` }, () => this.choose(i));
     });
     const y2 = y1 + (bh + gap) * 2, T = b.teams[this.by], bench = T.some((t, i) => i !== u.slot && t.hp > 0), can = B.bonkTargets(b, u).length > 0, n = 6, wb = Math.floor((W - 10 - 2 * (n - 1)) / n), hh = low - 2, stones = b.stones[this.by] || 0, bag = b.bag[this.by] || {}, items = Object.values(bag).reduce((p, q) => p + q, 0), perk = b.perk[this.by], used = b.used[this.by];
     const list = [this.draft?.c.at(-1)?.type === 'move' && this.sel === null ? ['undo', 'Undo', 'undo', 'slate', 0, () => this.takeBack()] : ['move', 'Move', 'move', 'cream', u.moved || u.root > 0, () => { if (this.sel !== null) this.cancel(); else a.tell('Tap a blue square first'); }, u.moved ? 'You already moved this turn' : 'Stuck in place this turn'],
@@ -324,7 +364,7 @@ export class Fight {
       const wide = Math.floor((W - 10 - gap) * 0.6);
       a.button('gothere', 5, y2, wide, hh, { label: 'Move here', icon: 'move', color: 'gold', main: 1 }, () => this.goThere());
       a.button('stay', 5 + wide + gap, y2, W - 10 - gap - wide, hh, { label: 'Cancel', color: 'slate' }, () => { this.peek = null; sfx('back'); });
-    } else list.forEach(([id, label, ic, color, off, fn, why], i) => a.button(id, 5 + i * (wb + 2), y2, wb, hh, { label, icon: ic, stack: 1, color, off, why, sel: (id === 'bonk' && this.sel === 'bonk') || (id === 'trick' && this.sel === 'reel') }, fn));
+    } else list.forEach(([id, label, ic, color, off, fn, why], i) => a.button(id, 5 + i * (wb + 2), y2, wb, hh, { label, icon: ic, stack: 1, color, off, why, key: { bonk: 'R', trick: 'T', bag: 'B', swap: 'C', guard: 'G', undo: 'U' }[id], sel: (id === 'bonk' && this.sel === 'bonk') || (id === 'trick' && this.sel === 'reel') }, fn));
     const ripe = b.combo && b.units.some(o => B.alive(o) && B.teamUp(b, u, o)), tagUp = B.canTag(b, u) && bench; if (tagUp && !picked && Math.sin(this.t * 6) > -0.2) { g.strokeStyle = GOLD; g.lineWidth = 1; g.strokeRect(5 + 4 * (wb + 2) + 0.5, y2 + 0.5, wb - 1, hh - 1); }
     if (b.combo) B.movesOf(u).forEach((key, i) => { if (B.opens(key) && !u.cd[i]) { const x = 5 + (i % 2) * (bw + gap) + bw - 10, y = y1 + (i >> 1) * (bh + gap) + 4; g.fillStyle = INK; g.fillRect(x - 1, y - 1, 7, 7); g.fillStyle = GOLD; g.fillRect(x + 2, y, 1, 5); g.fillRect(x, y + 2, 5, 1); } }); // a little plus: this one sets up a team-up
     const tip = picked ? 'Move here, or tap another square' : this.sel === 'bonk' ? 'Tap the one to bonk' : this.sel === 'reel' ? GUYS.fish.tip : typeof this.sel === 'number' ? MOVES[B.movesOf(u)[this.sel]].text : ripe ? 'It\'s set up! Hit it for a team-up' : tagUp ? 'You set it up. Swap, and the next one hits hard' : u.moved ? 'Now attack, or guard' : 'Tap a blue square to move, then attack';
@@ -343,7 +383,7 @@ export class Fight {
   foeCard(g, f, y) { const a = this.app, k = KIN[f.mon.kind], max = statsOf(f.mon).hp, hp = this.v.get(f.id)?.hp ?? f.mon.hp, s = kinSprite(f.mon.kind, { size: k.big ? 0.6 : k.tall ? 0.7 : 0.95, frame: Math.floor(this.t * 6) % 8, tint: kinTint(f.mon) }); slab(g, 8, y, 74, 66, INK); slab(g, 9, y + 1, 72, 64, '#2c4252'); g.save(); g.beginPath(); g.rect(9, y + 1, 72, 64); g.clip(); g.drawImage(s.img, Math.round(45 - s.ax), Math.round(y + 60 - s.ay)); g.restore(); text(g, nameOf(f.mon), 90, y + 2, CREAM); text(g, 'Lv ' + f.mon.level, a.W - 8, y + 2, GOLD, { align: 1 }); icon(g, k.el, 90, y + 14, EL(k.el).col); text(g, EL(k.el).name, 102, y + 15, EL(k.el).col); bar(g, 91, y + 28, a.W - 104, 4, hp / max, hpCol(hp / max)); wrap(k.way + '.', a.W - 98).slice(0, 2).forEach((l, i) => text(g, l, 90, y + 37 + i * 10, DIM)); wrap(k.style + '.', a.W - 98).slice(0, 2).forEach((l, i) => text(g, l, 90, y + 57 + i * 10, DIM)); }
   swapPanel(g, y, h) {
     const a = this.app, b = this.b, must = !!b.need[this.by], cur = must ? -1 : this.me?.slot, tag = !must && this.me && B.canTag(b, this.me), T = b.teams[this.by]; text(g, must ? 'Who goes next?' : tag ? 'Tag in! The new one still gets a turn.' : 'Swap someone in. It uses your turn.', a.W / 2, y + 4, CREAM, { align: 0.5 });
-    const bh = Math.min(28, Math.floor((h - 22) / 4)); T.forEach((m, i) => { const max = statsOf(m).hp, yy = y + 16 + i * (bh + 3); a.button('sw' + i, 10, yy, a.W - 20, bh, { label: '', color: KIN[m.kind].el, off: m.hp <= 0 || i === cur, why: m.hp <= 0 ? 'Too worn out' : 'Already out there' }, () => { this.swapping = false; if (must) this.step({ type: 'send', slot: i }); else if (tag) this.step({ type: 'swap', slot: i }); else this.send({ type: 'swap', slot: i }); }); text(g, `${nameOf(m)}  Lv ${m.level}`, 18, yy + bh / 2 - 5, CREAM, { shadow: INK }); bar(g, a.W - 74, yy + bh / 2 - 2, 50, 4, m.hp / max, hpCol(m.hp / max)); });
+    const bh = Math.min(28, Math.floor((h - 22) / 4)); T.forEach((m, i) => { const max = statsOf(m).hp, yy = y + 16 + i * (bh + 3); a.button('sw' + i, 10, yy, a.W - 20, bh, { label: '', key: String(i + 1), color: KIN[m.kind].el, off: m.hp <= 0 || i === cur, why: m.hp <= 0 ? 'Too worn out' : 'Already out there' }, () => { this.swapping = false; if (must) this.step({ type: 'send', slot: i }); else if (tag) this.step({ type: 'swap', slot: i }); else this.send({ type: 'swap', slot: i }); }); text(g, `${nameOf(m)}  Lv ${m.level}`, 18, yy + bh / 2 - 5, CREAM, { shadow: INK }); bar(g, a.W - 74, yy + bh / 2 - 2, 50, 4, m.hp / max, hpCol(m.hp / max)); });
     if (!must) a.button('swx', 10, y + 16 + 3 * (bh + 3), a.W - 20, bh, { label: 'Never mind', color: 'slate' }, () => { this.swapping = false; });
   }
   bagPanel(g, y, h) {
