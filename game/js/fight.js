@@ -6,6 +6,7 @@ import { fillWater, BW, BH, STEP } from './ground.js';
 import { tileArt, decor, backdrop } from './fieldart.js';
 import { kinSprite } from './kinart.js';
 import * as A from './props.js';
+import { squareInfo } from './squares.js';
 import { LESSON } from './words.js';
 
 // A fight with nobody else in it, behind the same few functions as a shared one.
@@ -131,7 +132,7 @@ export class Fight {
   idle(dt) {
     this.t += dt; if (this.shake > 0) this.shake -= dt;
     for (const p of this.fx) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 130 * dt * (p.el === 'ember' ? -0.6 : p.el === 'storm' ? 1.6 : 1); } this.fx = this.fx.filter(p => p.t < p.d);
-    for (const n of this.nums) n.t += dt; this.nums = this.nums.filter(n => n.t < 1.25);
+    if (this.peek) this.peek.t += dt; for (const n of this.nums) n.t += dt; this.nums = this.nums.filter(n => n.t < 1.25);
     let left = dt; while (this.q.length && left > 0) { const s = this.q[0]; if (!s.on) { s.on = 1; s.start?.(); } const use = Math.min(left, s.d - s.t); s.t += use; left -= use; s.step?.(clamp(s.t / s.d, 0, 1)); if (s.t >= s.d - 1e-6) { s.end?.(); this.q.shift(); } else break; }
   }
   take() { const S = this.app.state, t = this.F.s.teams[this.by]; t?.forEach((m, i) => { if (S.team[i]) S.team[i].hp = m.hp; }); if (this.F.s.stones[this.by] !== undefined) { S.stones = this.F.s.stones[this.by]; S.items = { ...this.F.s.bag[this.by] }; } S.battle = null; }
@@ -143,9 +144,10 @@ export class Fight {
 
   // --- your turn ---
   up(p) { // a tap on the board
-    if (this.busy || !this.me || this.swapping || this.bagging) return;
+    if (this.busy || this.swapping || this.bagging) return;
     if (p.y > this.app.viewH || Math.hypot(p.x - p.x0, p.y - p.y0) > 14) return;
-    const c = this.pick(p.x, p.y), u = this.me; if (!c) return; const o = B.unitAt(this.b, c.x, c.y);
+    const c = this.pick(p.x, p.y), u = this.me, was = this.peek; this.peek = null; if (!c) return; const o = B.unitAt(this.b, c.x, c.y); if (!u) return this.look2(c, false); // you can still read the board while you wait
+    if (o && o.side === 'foe' && this.sel !== null) { const w = this.cant(u, o); if (w) return this.peek = { ...c, go: false, t: 0, why: 1, info: { title: 'Can\'t hit that one', lines: [w] } }, sfx('no'); }
     if (this.sel === 'bonk') return o && B.bonkTargets(this.b, u).includes(o) ? this.send({ type: 'bonk', id: o.id }) : this.cancel();
     if (this.sel === 'reel') return o && B.reelTargets(this.b, u).includes(o) ? this.step({ type: 'trick', id: o.id }) : this.cancel();
     if (this.sel !== null) {
@@ -154,11 +156,30 @@ export class Fight {
       if (m.shape === 'ring') return inArea || (c.x === u.x && c.y === u.y) ? this.fire() : this.cancel();
       if (ok) { this.aim = c; sfx('tap'); return; } return this.cancel();
     }
-    if (!u.moved && this.reach().some(r => r.x === c.x && r.y === c.y) && (c.x !== u.x || c.y !== u.y)) return this.step({ type: 'move', x: c.x, y: c.y });
-    if (o) { this.card = o.id; this.cardT = this.t; sfx('tap'); }
+    if (!u.moved && this.reach().some(r => r.x === c.x && r.y === c.y) && (c.x !== u.x || c.y !== u.y)) { if (!squareInfo(this.b, u, c).plain && !(was?.go && was.x === c.x && was.y === c.y)) return this.look2(c, true); return this.step({ type: 'move', x: c.x, y: c.y }); } // a square that does something tells you first. The second tap goes there
+    this.look2(c, false);
+  }
+  cant(u, o) { // why the thing you've picked doesn't work on this one, or nothing when it does
+    const b = this.b; if (typeof this.sel === 'number') return B.whyNot(b, u, this.sel, o);
+    if (this.sel === 'bonk') return B.bonkTargets(b, u).includes(o) ? '' : B.dist(u, o) > 4 ? 'Too far. Rocks fly 4 squares.' : 'Still too lively. Wear it down first.';
+    if (this.sel === 'reel') return B.reelTargets(b, u).includes(o) ? '' : B.dist(u, o) < 2 ? 'It\'s already next to you.' : 'Too far. The line is 5 squares long.'; return '';
+  }
+  drawAims(g, me) { // a green arrow over what you can hit from here, a red X over what you can't
+    const b = this.b; for (const o of b.units) { if (o.side !== 'foe' || !B.alive(o)) continue; const v = this.v.get(o.id); if (!v || v.a < 0.5) continue; const ok = !this.cant(me, o), p = this.foot(v), k = KIN[o.mon.kind], shown = this.sel === 'bonk' || (typeof this.sel === 'number' && this.aim && B.targets(b, me, this.sel, this.aim).includes(o));
+      const top = Math.max(this.app.safeT + 28, p[1] - (k.big ? 78 : k.tall ? 66 : 50)), x = Math.round(p[0]) - (ok && shown ? 25 : 0), y = Math.round(top + (ok ? Math.sin(this.t * 6) * 2 : 0)) - (ok && shown ? 0 : 0);
+      if (ok) { const R = [[-2, 0, 5], [-2, 1, 5], [-2, 2, 5], [-2, 3, 5], [-5, 4, 11], [-4, 5, 9], [-3, 6, 7], [-2, 7, 5], [-1, 8, 3], [0, 9, 1]]; g.fillStyle = INK; for (const [i, j, w] of R) g.fillRect(x + i - 1, y + j - 1, w + 2, 3); g.fillStyle = '#5ee05a'; for (const [i, j, w] of R) g.fillRect(x + i, y + j, w, 1); g.fillStyle = '#c8ffb4'; g.fillRect(x - 2, y, 1, 4); }
+      else for (const [c, q] of [[INK, 1], ['#f04a3c', 0]]) { g.fillStyle = c; for (let i = -4; i <= 4; i++) for (const s of [1, -1]) g.fillRect(x + i - 1 - q, y + 4 + i * s - q, 3 + q * 2, 1 + q * 2); } }
+  }
+  look2(c, go) { this.peek = { ...c, go, t: 0, info: squareInfo(this.b, this.me, c), n: this.F.n }; sfx('tap'); }
+  drawPeek(g) { // what the tapped square does, next to it
+    const q = this.peek, a = this.app; if (!q) return; if (this.busy || (this.sel !== null && !q.why) || (q.why && this.sel === null) || this.swapping || this.bagging || a.talk || a.over) { this.peek = null; return; } if (!q.go && q.t > 6) { this.peek = null; return; }
+    const o = q.why && B.unitAt(this.b, q.x, q.y), ho = o ? KIN[o.mon.kind].big ? 64 : KIN[o.mon.kind].tall ? 52 : 36 : 0, X = this.sx(q.x), Y = this.sy(q.x, q.y); g.strokeStyle = GOLD; g.lineWidth = 2; g.strokeRect(X + 1, Y + 1, BW - 2, BH - 2);
+    const mw = Math.min(a.W - 16, 178), L = q.info.lines.flatMap(s => wrap(s, mw - 14)), w = Math.min(mw, Math.max(textW(q.info.title), ...L.map(s => textW(s)), q.go ? textW('Tap again to go there') : 0) + 14), h = 18 + L.length * 11 + (q.go ? 13 : 0), x = clamp(X + BW / 2 - w / 2, 5, a.W - w - 5), up = Y - ho - h - 5 > a.safeT + 26, y = up ? Y - ho - h - 5 : Math.min(a.viewH - h - 2, Y + BH + 5);
+    slab(g, x, y, w, h, INK, 3); slab(g, x + 1, y + 1, w - 2, h - 2, PAPER, 3); g.fillStyle = INK; g.fillRect(clamp(X + BW / 2 - 2, x + 4, x + w - 8), up ? y + h : y - 2, 4, 2); text(g, q.info.title, x + 7, y + 5, '#8a3a4c'); L.forEach((s, i) => text(g, s, x + 7, y + 17 + i * 11, '#3a2a20')); if (q.go) text(g, 'Tap again to go there', x + 7, y + 17 + L.length * 11 + 1, '#1f6a74');
   }
   reach() { const u = this.me, k = JSON.stringify([this.F.n, this.b.round, this.draft?.n, u?.id, u?.x, u?.y, u?.moved]); if (this.rk !== k) { this.rk = k; this.rc = !u || u.moved ? [] : B.reachable(this.b, u); } return this.rc; }
   choose(i) {
+    this.peek = null;
     const u = this.me; if (this.sel === i) { if (this.aim) return this.fire(); return this.cancel(); }
     this.sel = i; this.aims = B.aims(this.b, u, i); const m = MOVES[B.movesOf(u)[i]];
     const good = this.aims.map(a => ({ a, n: B.targets(this.b, u, i, a).reduce((s, o) => s + B.damage(this.b, u, i, o).n, 0) })).filter(q => q.n).sort((p, q) => q.n - p.n);
@@ -166,7 +187,7 @@ export class Fight {
   }
   cancel() { this.sel = null; this.aim = null; sfx('back'); }
   fire() { const s = this.sel, a = this.aim; this.send({ type: 'attack', slot: s, x: a.x, y: a.y }); }
-  takeBack() { this.draft = this.draft.back || null; this.sel = null; this.aim = null; this.rk = null; this.sync(); sfx('back'); }
+  takeBack() { this.peek = null; this.draft = this.draft.back || null; this.sel = null; this.aim = null; this.rk = null; this.sync(); sfx('back'); }
 
   // --- drawing ---
   draw(g) {
@@ -207,11 +228,12 @@ export class Fight {
     for (const p of this.fx) { const k = p.t / p.d, c = { ember: ['#fff0a8', '#fa9c34', '#c8401c'], moss: ['#ccec8a', '#5cb044', '#24602c'], storm: ['#ffffff', '#8cc8f4', '#4474b4'], stone: ['#dcdcd4', '#91959a', '#5e4f4c'], plain: ['#ffffff', '#eedcb4', '#a08c70'], tide: ['#e4fbff', '#5cc0e4', '#1f6ca0'], rust: ['#ffd8a0', '#d0784c', '#6a3420'], grime: ['#e8e08c', '#a8a044', '#525018'], haze: ['#f4ecff', '#c0a8dc', '#7c649c'], noise: ['#ffffff', '#ec78b0', '#9c3470'], zap: ['#ffffff', '#c8ff6c', '#58c83c'] }[p.el][Math.min(2, Math.floor(k * 3))]; g.fillStyle = c; g.fillRect(Math.round(p.x), Math.round(p.y), p.r, p.r); }
     for (const n of this.nums) { const v = n.id ? this.v.get(n.id) : null, p = v ? this.foot(v) : [this.sx(n.x) + 15, this.sy(n.x, n.y) + 14], k = Math.min(1, n.t * 5), y = p[1] - 40 - k * 8 - n.t * 5, big = v && KIN[b.units.find(u => u.id === n.id).mon.kind].big ? 22 : 0, X = clamp(p[0], 26, a.W - 26), Y = Math.max(a.safeT + 26, y - big); if (n.t > 1) g.globalAlpha = 1 - (n.t - 1) / 0.25; if (n.n) text(g, n.n, X, Y, n.c, { align: 0.5, size: n.s, outline: INK }); n.notes.slice(0, 2).forEach((q, i) => { const w = textW(q) / 2; text(g, q, clamp(X, w + 4, a.W - w - 4), Y + (n.n ? 17 : 4) + i * 10, n.nc || (q === 'Weak' || q === 'In cover' || q === 'Guarded' ? '#bcd0dc' : GOLD), { align: 0.5, outline: INK }); }); g.globalAlpha = 1; }
     if (me && this.aim && typeof this.sel === 'number') for (const o of B.targets(b, me, this.sel, this.aim)) { const d = B.damage(b, me, this.sel, o), p = this.foot(this.v.get(o.id)), big = KIN[o.mon.kind].big ? 24 : 0, X = clamp(p[0], 26, a.W - 26), Y = Math.max(a.safeT + 26, p[1] - 54 - big); text(g, '-' + d.n, X, Y, d.n >= o.mon.hp ? GOLD : '#fff', { align: 0.5, size: 2, outline: INK }); const w = d.why.filter(q => q !== 'low')[0]; if (w) text(g, WHY[w], clamp(X, 30, a.W - 30), Y - 10, GOLD, { align: 0.5, outline: INK }); }
+    if (me && this.sel !== null) this.drawAims(g, me);
     if (me && this.sel === 'bonk') for (const o of B.bonkTargets(b, me)) { const p = this.foot(this.v.get(o.id)); text(g, Math.round(B.bonkChance(o) * 100) + '%', p[0], p[1] - 52, '#fff', { align: 0.5, size: 2, outline: INK }); }
     for (const u of b.units) if (u.mon.wired && B.alive(u) && Math.random() < 0.3) { const v = this.v.get(u.id), p = v && this.foot(v); if (p) this.spark(p[0] + Math.random() * 30 - 15, p[1] - 10 - Math.random() * 24, 'zap', 1, 40); }
     for (const u of b.units) if (u.owner && B.alive(u)) { const v = this.v.get(u.id); if (v && v.a > 0.5) { const p = this.foot(v); a.emotes.over(g, u.owner === this.by ? 'me' : 'mate', p[0], p[1] - 47 - v.z); if (!a.emotes.on.size) a.voice?.over(g, u.owner === this.by ? 'me' : 'mate', p[0], p[1] - 42 - v.z); } }
     g.restore();
-    this.order(g); this.logline(g); this.controls(g);
+    this.order(g); this.logline(g); this.drawPeek(g); this.controls(g);
   }
   flame(g, x, y) { for (let i = 0; i < 5; i++) { const h = 8 + Math.sin(this.t * 9 + i * 2) * 3 + (i === 2 ? 4 : 0), X = Math.round(x - 11 + i * 5); g.fillStyle = '#c8401c'; g.fillRect(X - 1, y - h, 5, h); g.fillStyle = '#fa9c34'; g.fillRect(X, y - h + 2, 3, h - 2); g.fillStyle = '#ffe9a0'; g.fillRect(X + 1, y - h * 0.5, 1, h * 0.5); } }
   unit(g, u, v) {

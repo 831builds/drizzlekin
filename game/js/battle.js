@@ -167,6 +167,17 @@ export function damage(s, u, slot, o, from = u, roll = 1) {
   if (o.guard) { n *= 0.65; why.push('guard'); }
   return { n: Math.max(1, Math.round(n * roll)), why };
 }
+// Why this attack can't touch that monster from here, in a few words. Empty when it can. The same rules as the attack itself.
+export function whyNot(s, u, slot, o) {
+  const m = MOVES[movesOf(u)[slot]], A = aims(s, u, slot); if (A.some(a => targets(s, u, slot, a).includes(o))) return '';
+  const d = dist(u, o), dh = tileAt(s, o.x, o.y).h - tileAt(s, u.x, u.y).h, far = m.max + (m.shape === 'burst' ? 1 : 0) + (!m.wind && m.max > 1 && m.shape === 'one' && tileAt(s, u.x, u.y).h > 0 ? 1 : 0);
+  if (m.shape === 'ring') return 'Too far. It only hits right around you.';
+  if (d > far) return m.max === 1 ? 'Too far. You have to be next to it.' : `Too far. This reaches ${far}.`;
+  if (m.shape === 'line' || m.shape === 'roll') return o.x !== u.x && o.y !== u.y ? 'Not in a straight line.' : 'Blocked. Something\'s in the way.';
+  if (d < m.min) return `Too close. Be at least ${m.min} squares away.`;
+  if (m.max === 1) return dh > 0 ? 'Too high up to reach.' : 'Too far down to reach.';
+  return 'Blocked. Something\'s in the way.';
+}
 export const ready = (u, slot) => u.cd[slot] === 0;
 export const bonkChance = o => { const r = o.mon.hp / statsOf(o.mon).hp; return r > 0.4 ? 0 : Math.min(0.95, 0.55 + (0.4 - r) * 1.25); };
 export const bonkTargets = (s, u) => !s.wild || !(s.stones[u.owner] > 0) ? [] :
