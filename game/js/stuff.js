@@ -606,10 +606,10 @@ export const roadblock = (k = 0) => memo('rblock' + k, () => {
   if (k === 1) { slab(p, 15, 13, 28, 18, S.white, 0.7); tiny(p, 'ROAD', 21, 16, INK); tiny(p, 'NO', 25, 23, S.red[2]); }
   p.outline(hex('#2a1810')); return spr(p, 29, 40);
 });
-export const barSign = () => memo('barsign', () => { // this way to the bar
+export const barSign = (open = 0) => memo('barsign' + open, () => { // this way to the bar
   const p = new Pix(44, 50); box(p, 20, 20, 4, 27, S.wood, 0.5); p.rect(20, 20, 1, 27, S.wood[5]);
   poly(p, [[3, 5], [32, 5], [41, 13], [32, 22], [3, 22]], (u, v, x, y) => at(S.wood, 0.7 - v * 0.2 + (noise(x / 9, y / 1.6, 3) - 0.5) * 0.4, x, y)); p.rect(3, 5, 29, 1, S.wood[5]); big(p, 'BAR', 7, 10, S.gold[5], { bold: 1, sh: S.wood[0] });
-  slab(p, 8, 25, 28, 9, S.white, 0.7); tiny(p, 'CLOSED', 10, 27, S.red[2]); p.line(9, 33, 34, 27, S.leaf[3]); p.rect(8, 24, 1, 2, S.steel[1]); p.outline(S.wood[0]); return spr(p, 22, 47);
+  slab(p, 8, 25, 28, 9, S.white, 0.7); if (open) tiny(p, 'OPEN', 14, 27, S.leaf[2]); else { tiny(p, 'CLOSED', 10, 27, S.red[2]); p.line(9, 33, 34, 27, S.leaf[3]); } p.rect(8, 24, 1, 2, S.steel[1]); p.outline(S.wood[0]); return spr(p, 22, 47);
 });
 export const drain = () => memo('drain', () => {
   const p = new Pix(38, 20); slab(p, 2, 2, 34, 6, S.stone, 0.72); box(p, 4, 8, 30, 6, S.dark, 0.02); p.rect(2, 8, 2, 7, S.stone[3]); p.rect(34, 8, 2, 7, S.stone[1]); for (let i = 7; i < 34; i += 4) { p.rect(i, 8, 1, 6, S.steel[2]); } p.rect(3, 14, 32, 2, S.stone[2]); p.set(14, 11, S.gold[4]); p.set(17, 11, S.gold[4]); p.rect(26, 14, 5, 3, S.olive[3]); p.rect(26, 14, 5, 1, S.olive[4]); p.outline(S.stone[0]); return spr(p, 19, 16); // two eyes in there

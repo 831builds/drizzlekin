@@ -1,5 +1,6 @@
 // The two places of chapter one: Unit 7 (the flat) and The Block (the street outside). All positions are pixels.
 // Ground letters. flat: w wall, c carpet, l lino. block: B building, g grass, d dirt, s sidewalk, r road, a alley, k canal wall, ~ water.
+import { AREAS3 } from './areas3.js';
 import { Pix, hash, noise, dither, clamp, mix, hex } from './pix.js';
 import { T, G, tex } from './ground.js';
 import * as F from './stuff.js';
@@ -224,10 +225,10 @@ function makeBlock() {
   put(F.streetLamp(), 492, 272, [-5, -5, 10, 6], { light: 1, cast: [2, 40] }); put(F.streetLamp(), 638, 272, [-5, -5, 10, 6], { light: 1, cast: [2, 40] }); put(F.hydrant(), 596, 270, [-7, -5, 14, 6], { cast: [5, 10] });
   put(F.cart(0), 526, 248, [-12, -7, 24, 9], { cast: [11, 10] }); put(F.drain(), 566, 288, [-17, -12, 34, 9], { id: 'drain' });
   put(F.deadCar(), 136, 314, [-42, -15, 84, 17], { id: 'car', cast: [42, 13] }); put(F.tires(2), 226, 312, [-13, -9, 26, 11], { cast: [12, 11] }); put(F.cart(1), 318, 306, [-12, -7, 24, 9], { cast: [11, 11] }); put(F.mattress(), 58, 352, [-16, -10, 34, 11], { cast: [16, 4] });
-  put(F.cone(1), 356, 340, null); put(F.cone(), 292, 340, [-6, -4, 12, 5], { cast: [5, 9] }); put(F.cone(), 762, 306, [-6, -4, 12, 5], { cast: [5, 9] }); put(F.cone(), 756, 362, [-6, -4, 12, 5], { cast: [5, 9] });
+  put(F.cone(1), 356, 340, null); put(F.cone(), 292, 340, [-6, -4, 12, 5], { cast: [5, 9] }); put(F.cone(), 762, 296, [-6, -4, 12, 5], { cast: [5, 9] }); put(F.cone(), 756, 362, [-6, -4, 12, 5], { cast: [5, 9] });
   put(F.poundTruck(), 700, 334, [-46, -17, 94, 19], { id: 'poundtruck', cast: [46, 14] });
-  put(F.roadblock(0), 802, 300, [-27, -5, 54, 7], { id: 'roadblock', cast: [26, 9] }); put(F.roadblock(1), 808, 332, [-27, -5, 54, 7], { id: 'roadblock', cast: [26, 9] }); put(F.roadblock(0), 802, 362, [-27, -5, 54, 7], { id: 'roadblock', cast: [26, 6] });
-  put(F.barSign(), 846, 300, null, { cast: [4, 14] }); put(F.tires(2), 846, 356, null, { cast: [12, 8] });
+  put(F.roadblock(0), 802, 300, [-27, -5, 54, 7], { id: 'roadblock', cast: [26, 9], when: 'before:rent' }); put(F.roadblock(1), 808, 332, [-27, -5, 54, 7], { id: 'roadblock', cast: [26, 9], when: 'before:rent' }); put(F.roadblock(0), 802, 362, [-27, -5, 54, 7], { id: 'roadblock', cast: [26, 6], when: 'before:rent' });
+  put(F.barSign(), 846, 300, null, { cast: [4, 14], when: 'before:rent' }); put(F.barSign(1), 846, 300, null, { when: 'after:rent' }); put(F.tires(2), 846, 356, null, { cast: [12, 8] });
   for (const [x, y] of [[14, 304], [10, 332], [14, 360]]) put(F.jersey(40), x, y, [-24, -8, 48, 10], { cast: [20, 10] });
   put(F.jersey(40), 838, 270, [-24, -8, 48, 10], { cast: [20, 10] }); put(F.shrub(0), 838, 240, [-24, -14, 48, 17]); put(F.shrub(1), 822, 236, null); put(F.jersey(40), 840, 404, [-24, -8, 48, 10], { cast: [20, 10] }); put(F.jersey(40), 12, 404, [-24, -8, 48, 10], { cast: [20, 10] });
   // --- across the road ---
@@ -255,8 +256,8 @@ export const block = {
   water: (tx, ty) => letter(tx, ty) === '~',
   solidGround: (tx, ty) => { const k = letter(tx, ty); if (ty === 9 && (tx < 1 || tx > 33)) return true; if (k === 'B' && ty >= 0 && ty < BHT && tx >= 17 && tx <= 20 && ty >= 2 && ty < 10) return false; return k === 'B' || k === 'k' || (ty > 10 && ty < 16 && tx >= 34); },
   things: makeBlock(),
-  spots: { home: [316, 252], stop: [560, 408], alley_in: [454, 164], fishing: [328, 536], lot: [120, 240], store: [734, 246] },
-  exits: [{ rect: [302, 229, 28, 11], to: 'flat', spot: 'door', dir: 'up', id: 'homedoor' }],
+  spots: { home: [316, 252], stop: [560, 408], alley_in: [454, 164], fishing: [328, 536], lot: [120, 240], store: [734, 246], fromstrip: [764, 334] },
+  exits: [{ rect: [302, 229, 28, 11], to: 'flat', spot: 'door', dir: 'up', id: 'homedoor' }, { rect: [788, 288, 26, 90], to: 'strip', spot: 'fromblock', dir: 'right', id: 'tostrip', when: 'after:rent' }],
   people: [
     { id: 'lon', x: 348, y: 240, dir: 'down' }, { id: 'bev', x: 286, y: 239, dir: 'down' }, { id: 'randy', x: 640, y: 338, dir: 'right' }, { id: 'noor', x: 734, y: 230, dir: 'down' },
     { id: 'dez', x: 630, y: 400, dir: 'left' }, { id: 'walt', x: 296, y: 488, dir: 'down' }, { id: 'tess', x: 380, y: 398, dir: 'left', roam: 70 }, { id: 'gus', x: 226, y: 270, dir: 'down' }, { id: 'mona', x: 194, y: 268, dir: 'right' },
@@ -268,4 +269,21 @@ export const block = {
   ],
   zones: { alley: [416, 48, 72, 96], lot: [24, 84, 192, 144], landing: [312, 504, 48, 48] },
 };
-export const AREAS = { flat, block };
+export const AREAS = { flat, block, ...AREAS3 };
+// --- chapter two: who stands where, and what lives there ---
+AREAS.strip.people.push(
+  { id: 'deb', x: 512, y: 258, dir: 'down' }, { id: 'sable', x: 562, y: 264, dir: 'left' }, { id: 'otis', x: 600, y: 424, dir: 'right' }, { id: 'pilar', x: 214, y: 484, dir: 'left' }, { id: 'boone', x: 306, y: 494, dir: 'left', when: 'before:booned' },
+);
+AREAS.strip.wilds.push(
+  { id: 't1', kind: 'gutterpup', lv: 7, x: 770, y: 196, r: 18, field: 'lotb', story: 'glove', when: 'after:tab' }, { id: 't2', kind: 'gutterpup', lv: 6, x: 726, y: 186, r: 14, field: 'lotb' }, { id: 't3', kind: 'tabbytab', lv: 6, x: 838, y: 186, r: 20, field: 'lotb' }, { id: 't4', kind: 'cartwheeze', lv: 6, x: 560, y: 350, r: 26, field: 'street' }, { id: 't5', kind: 'soapossum', lv: 6, x: 560, y: 476, r: 20, field: 'lotb' }, { id: 't6', kind: 'tabbytab', lv: 7, x: 700, y: 476, r: 20, field: 'lotb' },
+);
+Object.assign(AREAS.strip.zones, { poleL: [58, 474, 50, 40], poleR: [284, 474, 46, 40] });
+AREAS.bar.people.push(
+  { id: 'marge', x: 166, y: 104, dir: 'down' }, { id: 'hollis', x: 356, y: 106, dir: 'down' }, { id: 'odette', x: 222, y: 300, dir: 'up' }, { id: 'imani', x: 108, y: 200, dir: 'left' }, { id: 'wren', x: 292, y: 158, dir: 'left' }, { id: 'ron', x: 40, y: 98, dir: 'up' }, { id: 'don', x: 68, y: 102, dir: 'left' },
+  { id: 'boone', x: 312, y: 236, dir: 'left', when: 'after:booned' }, { id: 'clip', x: 372, y: 262, dir: 'right', when: 'after:juke&before:clip' },
+);
+AREAS.cellar.wilds.push(
+  { id: 'u0', kind: 'kombuchimp', lv: 6, x: 150, y: 150, r: 12, show: 1, when: 'before:cellar' }, { id: 'u4', kind: 'kombuchimp', lv: 6, x: 196, y: 230, r: 12, show: 1, when: 'before:cellar' },
+  { id: 'u1', kind: 'kombuchimp', lv: 7, x: 140, y: 230, r: 18, field: 'cellar', when: 'after:cellar' }, { id: 'u2', kind: 'soapossum', lv: 7, x: 250, y: 236, r: 16, field: 'cellar', when: 'after:cellar' }, { id: 'u3', kind: 'tabbytab', lv: 7, x: 150, y: 120, r: 14, field: 'cellar', when: 'after:cellar' },
+);
+Object.assign(AREAS.cellar.zones, { den: [96, 100, 260, 200] }); AREAS.cellar.song = 'strip';

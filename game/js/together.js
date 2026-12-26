@@ -4,7 +4,7 @@ import { Net, readLink, newRoom, roomOf, settle } from './net.js';
 import { person } from './people.js';
 import { wrapUp } from './save.js';
 export const cleanName = t => String(t || '').replace(/[^A-Za-z0-9 .'-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
-export const BUILD = 7; // goes up with every release. Both phones have to be on the same one to play together
+export const BUILD = 8; // goes up with every release. Both phones have to be on the same one to play together
 const ME = 'me', IT = 'mate';
 
 export class Together {
@@ -36,10 +36,10 @@ this.o.ready?.(readLink(this.o.link?.get()));
   }
   make() { return this.sit(newRoom()); }
   async code(t) { const id = await roomOf(t); if (!id) return this.fail(new Error('short')); return this.sit(id); }
-  hello() { const w = this.o.who?.() || this.me; if (w && this.phase === 'in') this.net.hello({ name: w.name || '', coat: w.coat || 'yellow', bg: w.bg || 'fish', look: w.look || {}, kin: this.kin = w.team ? (w.team.find(m => m.hp > 0) || w.team[0])?.kind || '' : '', vo: this.app.voice?.sid || '', v: BUILD }); }
+  hello() { const w = this.o.who?.() || this.me; if (w && this.phase === 'in') this.net.hello({ name: w.name || '', coat: w.coat || 'yellow', bg: w.bg || 'fish', look: w.look || {}, kin: this.kin = w.team ? (w.team.find(m => m.hp > 0) || w.team[0])?.kind || '' : '', vo: this.app.voice?.sid || '', ...(w.sw ? { sw: w.sw } : {}), v: BUILD }); }
   hook() {
     const n = this.net, a = this.app;
-    n.on.wild = w => { const a2 = this.app; if (!this.me || a2.name === 'start') return; for (const k in w) if (k.startsWith('s_') && w[k].by !== n.slot && w[k].f !== this.joined && n.serverNow() - w[k].t < 60000 && !a2.tale.done(k.slice(2))) { this.joined = w[k].f; this.pending = { id: w[k].f, key: k, t: a2.time }; } };
+    n.on.wild = w => { const a2 = this.app; if (!this.me || a2.name === 'start') return; for (const k in w) if (k.startsWith('s_') && w[k].by !== n.slot && w[k].f !== this.joined && n.serverNow() - w[k].t < 60000 && !a2.tale.done(k.slice(2)) && !a2.tale.isOpen(k.slice(2))) { this.joined = w[k].f; this.pending = { id: w[k].f, key: k, t: a2.time }; } };
     n.on.mate = s => { if (s === 'info' && this.me) a.voice?.hear(n.mate?.vo || ''); if (s === 'info') this.o.slots?.mate(n.code, n.mate?.name); if (s === 'info' && n.mate && this.me && a.name !== 'start') { const v = n.mate.v || 0; if (v > BUILD && !this.warned) { this.warned = 1; this.o.old?.(); } else if (v < BUILD) a.tell(`${this.name} needs to reload the page`, 5); } if (s === 'here' && this.was !== 'here') { if (this.me && a.name !== 'start') { a.tell(`${this.name} is here`); sfx('alert'); } } else if (s === 'away' && this.was === 'here') { if (a.name !== 'start') a.tell(`${this.name} went away`); if (this.watch) this.goBack('The talk broke off. Back to where you were.'); if (this.lead?.wait) this.drop(); } if (s === 'here' || s === 'away') this.was = s; };
     n.on.emote = i => a.emotes.show(IT, a.emotes.list[i]);
     n.on.kicked = () => { if (this.phase !== 'in') return; const live = this.me && a.name !== 'start'; if (live) a.store(); this.leave(); this.note = 'That game is open in another window.'; if (live) { a.talk = a.over = null; a.go('start', null, 'dark'); } };
@@ -62,7 +62,7 @@ this.o.ready?.(readLink(this.o.link?.get()));
     g.globalAlpha = clamp((far - 60) / 160, 0.35, 0.75); g.fillStyle = INK; const tri = (r, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(X + Math.cos(an) * r, Y + Math.sin(an) * r); g.lineTo(X + Math.cos(an + 2.5) * r, Y + Math.sin(an + 2.5) * r); g.lineTo(X + Math.cos(an - 2.5) * r, Y + Math.sin(an - 2.5) * r); g.fill(); }; tri(10, INK); tri(7.5, GOLD); g.globalAlpha = 1;
   }
   chip(g, x, y) { // who is on, top left
-    const s = this.phase !== 'in' ? 'Alone' : !this.net.online ? 'Reconnecting' : this.here ? this.name + (this.area !== this.me?.area ? { flat: ' is home', block: ' is outside' }[this.area] || '' : this.mode === '!' ? ' is fighting' : '') : this.net.state === 'away' ? this.name + ' is away' : this.net.full ? 'Friend is away' : 'Waiting for a friend', c = this.phase !== 'in' ? '#9fb4bc' : !this.net.online ? '#ee5a48' : this.here ? '#74cc5c' : '#f4c040', w = textW(s) + 19;
+    const s = this.phase !== 'in' ? 'Alone' : !this.net.online ? 'Reconnecting' : this.here ? this.name + (this.area !== this.me?.area ? { flat: ' is home', block: ' is on the block', strip: ' is on Blister St', bar: ' is at the bar', cellar: ' is in the cellar' }[this.area] || '' : this.mode === '!' ? ' is fighting' : '') : this.net.state === 'away' ? this.name + ' is away' : this.net.full ? 'Friend is away' : 'Waiting for a friend', c = this.phase !== 'in' ? '#9fb4bc' : !this.net.online ? '#ee5a48' : this.here ? '#74cc5c' : '#f4c040', w = textW(s) + 19;
     g.globalAlpha = 0.86; slab(g, x, y, w, 15, INK, 2); g.globalAlpha = 1; g.fillStyle = c; g.fillRect(x + 5, y + 5, 5, 5); text(g, s, x + 14, y + 4, CREAM); return w;
   }
   // --- fast travel ---

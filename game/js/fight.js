@@ -8,6 +8,8 @@ import { kinSprite } from './kinart.js';
 import * as A from './props.js';
 import { squareInfo } from './squares.js';
 import { LESSON } from './words.js';
+import { LESSON2 } from './words2.js';
+import { BOX3 } from './art_kin3.js';
 
 // A fight with nobody else in it, behind the same few functions as a shared one.
 export class SoloFight {
@@ -18,7 +20,7 @@ export class SoloFight {
 }
 export const kinTint = m => m.wired ? { k: 'wired', c: [150, 255, 120], t: 0.3 } : m.drained ? { k: 'gray', c: [128, 128, 136], t: 0.72 } : null;
 const EL = k => ELEMENTS[k];
-const WHY = { strong: 'Strong!', weak: 'Weak', high: 'High ground', low: 'From below', cover: 'In cover', soaked: 'Soaked', guard: 'Guarded', riff: 'Riff!' };
+const WHY = { strong: 'Strong!', weak: 'Weak', high: 'High ground', low: 'From below', cover: 'In cover', soaked: 'Soaked', guard: 'Guarded', riff: 'Riff!', team: 'TEAM-UP!' };
 export class Fight {
   constructor(app) { this.app = app; this.tiles = new Map(); this.t = 0; }
   enter(o) { // o: { F, by, info: { id, boss, wildId, story, first, both, mate } }
@@ -34,7 +36,7 @@ export class Fight {
     music(this.info.song || (this.info.boss ? 'landlord' : 'scrap'));
     const f = this.b.units.filter(u => u.side === 'foe'); this.log = this.info.log || (f.length > 1 ? `${f.length} of them!` : `It's a ${nameOf(f[0].mon)}!`);
   }
-  look(u) { this.v.set(u.id, { x: u.x, y: u.y, z: 0, hp: u.mon.hp, a: B.alive(u) ? 1 : 0, act: 'idle', fl: 0, flip: u.x < 3, ox: 0, oy: 0 }); }
+  look(u) { const v = this.v.get(u.id) || {}; Object.assign(v, { x: u.x, y: u.y, z: 0, hp: u.mon.hp, a: B.alive(u) ? 1 : 0, act: 'idle', fl: 0, flip: u.x < 3, ox: 0, oy: 0 }); this.v.set(u.id, v); return v; } // always the same object: a turn that sends one in and attacks holds on to it
   snap() { const S = this.app.state; S.battle = this.F.s.over || this.left ? null : this.F.solo ? { s: JSON.parse(JSON.stringify(this.F.s)), info: this.info } : { fid: this.F.id, info: this.info }; }
   // --- my turn is put together here first, and sent when it's complete ---
   step(c) { // a move, a trick, or sending someone in: shown at once, not final yet
@@ -83,15 +85,16 @@ export class Fight {
       if (e.e === 'windup') { this.add(0.9, k => { V(e.id).act = 'wind'; V(e.id).ox = Math.sin(k * 60) * 1.2; }, () => { this.log = `${nm(e.id)} is winding up for something...`; sfx('stone'); }, () => { V(e.id).act = 'idle'; V(e.id).ox = 0; }); }
       if (e.e === 'attack') this.attack(e, V, U, nm);
       if (e.e === 'roll') { const a = e.from, n = Math.hypot(e.x - a.x, e.y - a.y); if (n) this.add(0.09 * n, k => { const v = V(e.id); v.x = a.x + (e.x - a.x) * k; v.y = a.y + (e.y - a.y) * k; v.act = 'hit'; v.lerp = [a, e, k]; }, null, () => { const v = V(e.id); v.x = e.x; v.y = e.y; v.lerp = null; v.act = 'idle'; }); }
-      if (e.e === 'hurt') { const big = e.why?.includes('strong') || e.n > 13; this.add(e.by ? 0.42 : 0.34, k => { const v = V(e.id); v.fl = k < 0.4 ? 1 : 0; v.act = 'hurt'; v.ox = Math.sin(k * 40) * 2.4 * (1 - k); v.hp = e.hp + e.n * (1 - k); }, () => { sfx(e.by === 'fall' ? 'strong' : e.by === 'fire' || e.by === 'burn' ? 'ember' : big ? 'strong' : 'hit'); if (big || e.by === 'fall') this.shake = 0.25; const v = V(e.id); const notes = (e.why || []).filter(w => w !== 'low').map(w => WHY[w]); if (e.by) notes.push({ fall: 'Fell!', bump: 'Bumped', fire: 'Fire', burn: 'Burning' }[e.by]); this.nums.push({ id: e.id, t: 0, n: '-' + e.n, c: big ? GOLD : '#ffffff', s: big ? 2 : 2, notes }); this.puff(v, e.el || (e.by === 'fire' || e.by === 'burn' ? 'ember' : 'plain'), big ? 12 : 7); }, () => { const v = V(e.id); v.fl = 0; v.act = 'idle'; v.ox = 0; v.hp = e.hp; }); }
+      if (e.e === 'hurt') { const team = e.why?.includes('team'), big = team || e.why?.includes('strong') || e.n > 13; this.add(e.by ? 0.42 : 0.34, k => { const v = V(e.id); v.fl = k < 0.4 ? 1 : 0; v.act = 'hurt'; v.ox = Math.sin(k * 40) * 2.4 * (1 - k); v.hp = e.hp + e.n * (1 - k); }, () => { sfx(e.by === 'fall' ? 'strong' : e.by === 'fire' || e.by === 'burn' ? 'ember' : big ? 'strong' : 'hit'); if (big || e.by === 'fall') this.shake = 0.25; if (team) sfx('vote'); const v = V(e.id); const notes = (e.why || []).filter(w => w !== 'low').map(w => WHY[w]); if (e.by) notes.push({ fall: 'Fell!', bump: 'Bumped', fire: 'Fire', burn: 'Burning' }[e.by]); this.nums.push({ id: e.id, t: 0, n: '-' + e.n, c: big ? GOLD : '#ffffff', s: big ? 2 : 2, notes }); this.puff(v, e.el || (e.by === 'fire' || e.by === 'burn' ? 'ember' : 'plain'), big ? 12 : 7); }, () => { const v = V(e.id); v.fl = 0; v.act = 'idle'; v.ox = 0; v.hp = e.hp; }); }
       if (e.e === 'heal') this.add(0.4, k => { V(e.id).hp = e.hp - e.n * (1 - k); }, () => { sfx('heal'); this.nums.push({ id: e.id, t: 0, n: '+' + e.n, c: '#9cf07c', s: 2, notes: [] }); }, () => { V(e.id).hp = e.hp; });
       if (e.e === 'push') this.add(0.2, k => { const v = V(e.id); v.x = e.from.x + (e.x - e.from.x) * k; v.y = e.from.y + (e.y - e.from.y) * k; v.lerp = [e.from, e, k]; }, () => sfx('push'), () => { const v = V(e.id); v.x = e.x; v.y = e.y; v.lerp = null; if (this.at(e.x, e.y).g === 'water') sfx('splash'); });
       if (e.e === 'status') { const T2 = { burn: ['Burning', '#ffa45c'], soak: ['Soaked', '#8cc8f4'], root: ['Held in place', '#9cd87c'], tire: ['Attacks tired', '#dcd2c0'], burnout: ['Fire out', '#8cc8f4'], gut: ['Regret', '#c8e070'], fixed: ['Good as new', '#9cf07c'], broke: ['Interrupted!', GOLD] }[e.k] || ['', CREAM]; this.add(0.3, null, () => this.nums.push({ id: e.id, t: 0, n: '', c: T2[1], s: 1, notes: [T2[0]], nc: T2[1] })); }
+      if (e.e === 'open') this.add(0.25, null, () => { this.nums.push({ id: e.id, t: 0, n: '', c: GOLD, s: 1, notes: ['Set up!'], nc: GOLD }); this.log = this.b.who.length > 1 ? 'Set up! Now the other one hits it.' : 'Set up! Swap, and hit it with the next one.'; });
       if (e.e === 'tile') this.add(0.12, null, () => sfx(this.b.tiles[e.y][e.x].fire ? 'ember' : 'splash'));
       if (e.e === 'miss') this.add(0.3, null, () => { this.nums.push({ x: e.x, y: e.y, t: 0, n: '', c: DIM, s: 1, notes: ['Missed'], nc: CREAM }); });
       if (e.e === 'riff') this.add(0.7, k => { if (Math.random() < 0.5) this.spark(this.foot(V(e.id))[0], this.foot(V(e.id))[1] - 30, 'noise', 2, 50); }, () => { sfx('riff'); this.log = U(e.id).owner === this.by ? 'You play the good part. Your side hits harder!' : `${this.mateName} plays the good part. Your side hits harder!`; });
       if (e.e === 'reel') this.add(0.35, k => { const a = this.foot(V(e.id)), b = this.foot(V(e.to)); this.line = [a[0], a[1] - 24, b[0], b[1] - 16]; }, () => { sfx('reel'); this.log = `Hooked! Get over here, ${nm(e.to)}.`; }, () => { this.line = null; });
-      if (e.e === 'item') this.add(0.45, k => { const v = V(e.id); v.z = Math.abs(Math.sin(k * 9)) * 3; }, () => { sfx({ burrito: 'eat', coffee: 'sip', tape: 'tape' }[e.k]); this.log = e.k === 'coffee' ? `${nameOf(F0.teams[U(e.id).owner][e.slot] || U(e.id).mon)} is up! It's not happy about it.` : `${nm(e.id)}: ${ITEMS[e.k].name}!`; }, () => { V(e.id).z = 0; });
+      if (e.e === 'item') this.add(0.45, k => { const v = V(e.id); v.z = Math.abs(Math.sin(k * 9)) * 3; }, () => { sfx({ burrito: 'eat', coffee: 'sip', tape: 'tape', spud: 'eat' }[e.k]); this.log = e.k === 'coffee' ? `${nameOf(F0.teams[U(e.id).owner][e.slot] || U(e.id).mon)} is up! It's not happy about it.` : `${nm(e.id)}: ${ITEMS[e.k].name}!`; }, () => { V(e.id).z = 0; });
       if (e.e === 'auto') this.add(0.1, null, () => { this.log = e.on ? `Playing for ${this.mateName} until they're back` : `${e.by === this.by ? 'You\'re' : this.mateName + ' is'} back in`; });
       if (e.e === 'leave' && e.id) this.add(0.4, k => { V(e.id).a = 1 - k; }, () => { this.log = `${this.mateName} slipped out`; }, () => { V(e.id).a = 0; });
       if (e.e === 'guard') this.add(0.3, null, () => { sfx('tap'); this.nums.push({ id: e.id, t: 0, n: '', s: 1, notes: ['On guard'], nc: '#cfe4ee' }); });
@@ -102,7 +105,7 @@ export class Fight {
     }
   }
   attack(e, V, U, nm) {
-    const u = U(e.id), m = MOVES[B.movesOf(u)[e.slot]], v = V(e.id), from = { x: u.x, y: u.y };
+    const u = U(e.id); if (!V(e.id)) this.look(u).a = 0; /* sent in and attacking in the same turn */ const m = MOVES[B.movesOf(u)[e.slot]], v = V(e.id), from = { x: u.x, y: u.y };
     if (u.side === 'foe' || e.landed || u.owner !== this.by) this.add(0.55, null, () => { this.hl = { cells: e.cells, c: 'red' }; this.log = `${nm(e.id)}: ${m.name}!`; });
     else this.log = `${nm(e.id)}: ${m.name}!`;
     const dx = Math.sign(e.aim.x - v.x), dy = Math.sign(e.aim.y - v.y);
@@ -126,7 +129,7 @@ export class Fight {
     if (s.auto[this.by] && !this.sending && !this.taking) { this.taking = true; this.F.send({ auto: this.by, on: false }).catch(() => {}).then(() => { this.taking = false; }); return; } // back from a dropout: take the monster back
     if (this.F.myTurn() && !this.sending && !this.gate) {
       if (this.b.need[this.by]) { this.swapping = true; return; }
-      if (this.turnOf !== s.round) { this.turnOf = s.round; this.sel = null; this.aim = null; this.swapping = this.bagging = false; sfx('tap'); const u = B.unitOf(this.b, this.by); if (u) this.log = `Your turn, ${nameOf(u.mon)}`; if (this.info.first && !this.tipped) { this.tipped = true; this.app.state.tips.fight = 1; this.app.say('How a fight goes', LESSON); } }
+      if (this.turnOf !== s.round) { this.turnOf = s.round; this.sel = null; this.aim = null; this.swapping = this.bagging = false; sfx('tap'); const u = B.unitOf(this.b, this.by); if (u) this.log = `Your turn, ${nameOf(u.mon)}`; if (this.info.first && !this.tipped) { this.tipped = true; this.app.state.tips.fight = 1; this.app.say('How a fight goes', LESSON); } else if (s.combo && !this.app.state.tips.team) { this.app.state.tips.team = 1; this.app.say('How a fight goes', s.who.length > 1 || this.mate ? LESSON2.two : LESSON2.one); } }
     }
   }
   idle(dt) {
@@ -239,9 +242,10 @@ export class Fight {
   unit(g, u, v) {
     const k = KIN[u.mon.kind], p = this.foot(v), fly = k.walk === 'fly' ? 5 + Math.sin(this.t * 3 + u.id) * 1.5 : 0, me = this.me === u && !this.busy;
     const x = Math.round(p[0]), y = Math.round(p[1]), r = k.big ? 30 : k.tall ? 17 : 13;
+    if (u.open && u.side === 'foe') { const q = 0.5 + Math.sin(this.t * 8) * 0.5; g.strokeStyle = `rgba(255,210,90,${0.5 + q * 0.5})`; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, r + 4 + q * 2, (r + 4 + q * 2) * 0.42, 0, 0, 7); g.stroke(); for (let i = 0; i < 4; i++) { const an = this.t * 1.6 + i * 1.571; g.fillStyle = GOLD; g.fillRect(Math.round(x + Math.cos(an) * (r + 7)) - 1, Math.round(y + Math.sin(an) * (r + 7) * 0.42) - 1, 2, 2); } }
     g.globalAlpha = v.a; g.fillStyle = 'rgba(8,20,26,.38)'; g.beginPath(); g.ellipse(x, y, r - fly * 0.5, (r - fly * 0.5) * 0.36, 0, 0, 7); g.fill();
     if (me) { g.strokeStyle = GOLD; g.lineWidth = 1; g.beginPath(); g.ellipse(x, y, r + 1 + Math.sin(this.t * 6), (r + 1) * 0.42, 0, 0, 7); g.stroke(); }
-    const act = v.sleep ? 'sleep' : v.act === 'hurt' ? 'idle' : v.act, s = kinSprite(u.mon.kind, { size: (k.big ? 0.92 : 0.86) * (u.mon.wired ? 1.2 : 1), frame: Math.floor(this.t * 7 + u.id * 3) % 8, act, flip: v.flip, blink: v.sleep || v.dizzy || (this.t + u.id) % 3.4 < 0.13, tint: v.fl ? { k: 'w', c: [255, 255, 255], t: 0.72 } : kinTint(u.mon) });
+    const act = v.sleep ? 'sleep' : v.act === 'hurt' && !BOX3[u.mon.kind] ? 'idle' : v.act, s = kinSprite(u.mon.kind, { size: (k.big ? 0.92 : 0.86) * (u.mon.wired ? 1.2 : 1), frame: Math.floor(this.t * 7 + u.id * 3) % 8, act, flip: v.flip, blink: v.sleep || v.dizzy || (this.t + u.id) % 3.4 < 0.13, tint: v.fl ? { k: 'w', c: [255, 255, 255], t: 0.72 } : kinTint(u.mon) });
     let Y = y - s.ay - Math.round(v.z + fly); const deep = this.at(v.x, v.y).g === 'water' && !fly && !v.lerp;
     if (deep) { const cut = 6; g.drawImage(s.img, 0, 0, s.w, s.ay - cut + 2, x - s.ax, Y + cut - 1, s.w, s.ay - cut + 2); g.fillStyle = 'rgba(207,238,226,.8)'; const q = Math.round(Math.sin(this.t * 4)); g.fillRect(x - 13 - q, y + 1, 26 + q * 2, 1); g.fillRect(x - 9, y + 3, 18, 1); } else g.drawImage(s.img, x - s.ax, Y);
     if (v.dizzy) for (let i = 0; i < 3; i++) { const q = this.t * 7 + i * 2.1; g.fillStyle = GOLD; const X = Math.round(x + Math.cos(q) * 13), YY = Math.round(y - 42 + Math.sin(q) * 4); g.fillRect(X - 1, YY, 3, 1); g.fillRect(X, YY - 1, 1, 3); }
@@ -286,7 +290,9 @@ export class Fight {
       ['bag', items ? `Bag ${items}` : 'Bag', 'pack', 'cream', !items, () => { this.bagging = true; }, 'Your pockets are empty'], ['bonk', `Rock ${stones}`, 'stone', can ? 'gold' : 'cream', !can, () => { const t = B.bonkTargets(b, u); if (this.sel === 'bonk' || t.length === 1) return this.send({ type: 'bonk', id: t[0].id }); this.sel = 'bonk'; this.aim = null; }, !b.wild ? 'This one isn\'t looking for a home' : stones <= 0 ? 'No rocks left' : 'Wear it down first, then get within 4 squares'],
       ['swap', 'Swap', 'swap', 'cream', !bench, () => { this.swapping = true; }, 'Nobody to swap with'], ['guard', 'Guard', 'guard', 'cream', 0, () => this.send({ type: 'guard' })]];
     list.forEach(([id, label, ic, color, off, fn, why], i) => a.button(id, 5 + i * (wb + 2), y2, wb, hh, { label, icon: ic, stack: 1, color, off, why, sel: (id === 'bonk' && this.sel === 'bonk') || (id === 'trick' && this.sel === 'reel') }, fn));
-    const tip = this.sel === 'bonk' ? 'Tap the one to bonk' : this.sel === 'reel' ? GUYS.fish.tip : typeof this.sel === 'number' ? MOVES[B.movesOf(u)[this.sel]].text : u.moved ? 'Now attack, or guard' : 'Tap a blue square to move, then attack';
+    const ripe = b.combo && b.units.some(o => B.alive(o) && B.teamUp(b, u, o)), tagUp = B.canTag(b, u) && bench; if (tagUp && Math.sin(this.t * 6) > -0.2) { g.strokeStyle = GOLD; g.lineWidth = 1; g.strokeRect(5 + 4 * (wb + 2) + 0.5, y2 + 0.5, wb - 1, hh - 1); }
+    if (b.combo) B.movesOf(u).forEach((key, i) => { if (B.opens(key) && !u.cd[i]) { const x = 5 + (i % 2) * (bw + gap) + bw - 10, y = y1 + (i >> 1) * (bh + gap) + 4; g.fillStyle = INK; g.fillRect(x - 1, y - 1, 7, 7); g.fillStyle = GOLD; g.fillRect(x + 2, y, 1, 5); g.fillRect(x, y + 2, 5, 1); } }); // a little plus: this one sets up a team-up
+    const tip = this.sel === 'bonk' ? 'Tap the one to bonk' : this.sel === 'reel' ? GUYS.fish.tip : typeof this.sel === 'number' ? MOVES[B.movesOf(u)[this.sel]].text : ripe ? 'It\'s set up! Hit it for a team-up' : tagUp ? 'You set it up. Swap, and the next one hits hard' : u.moved ? 'Now attack, or guard' : 'Tap a blue square to move, then attack';
     text(g, tip, W / 2, y2 + hh + 4, '#cfe0e6', { align: 0.5 });
   }
   waitCard(g, y) { // while something else is happening
@@ -301,14 +307,14 @@ export class Fight {
   }
   foeCard(g, f, y) { const a = this.app, k = KIN[f.mon.kind], max = statsOf(f.mon).hp, hp = this.v.get(f.id)?.hp ?? f.mon.hp, s = kinSprite(f.mon.kind, { size: k.big ? 0.6 : k.tall ? 0.7 : 0.95, frame: Math.floor(this.t * 6) % 8, tint: kinTint(f.mon) }); slab(g, 8, y, 74, 66, INK); slab(g, 9, y + 1, 72, 64, '#2c4252'); g.save(); g.beginPath(); g.rect(9, y + 1, 72, 64); g.clip(); g.drawImage(s.img, Math.round(45 - s.ax), Math.round(y + 60 - s.ay)); g.restore(); text(g, nameOf(f.mon), 90, y + 2, CREAM); text(g, 'Lv ' + f.mon.level, a.W - 8, y + 2, GOLD, { align: 1 }); icon(g, k.el, 90, y + 14, EL(k.el).col); text(g, EL(k.el).name, 102, y + 15, EL(k.el).col); bar(g, 91, y + 28, a.W - 104, 4, hp / max, hpCol(hp / max)); wrap(k.way + '.', a.W - 98).slice(0, 2).forEach((l, i) => text(g, l, 90, y + 37 + i * 10, DIM)); wrap(k.style + '.', a.W - 98).slice(0, 2).forEach((l, i) => text(g, l, 90, y + 57 + i * 10, DIM)); }
   swapPanel(g, y, h) {
-    const a = this.app, b = this.b, must = !!b.need[this.by], cur = must ? -1 : this.me?.slot, T = b.teams[this.by]; text(g, must ? 'Who goes next?' : 'Swap someone in. It uses your turn.', a.W / 2, y + 4, CREAM, { align: 0.5 });
-    const bh = Math.min(28, Math.floor((h - 22) / 4)); T.forEach((m, i) => { const max = statsOf(m).hp, yy = y + 16 + i * (bh + 3); a.button('sw' + i, 10, yy, a.W - 20, bh, { label: '', color: KIN[m.kind].el, off: m.hp <= 0 || i === cur, why: m.hp <= 0 ? 'Too worn out' : 'Already out there' }, () => { this.swapping = false; if (must) this.step({ type: 'send', slot: i }); else this.send({ type: 'swap', slot: i }); }); text(g, `${nameOf(m)}  Lv ${m.level}`, 18, yy + bh / 2 - 5, CREAM, { shadow: INK }); bar(g, a.W - 74, yy + bh / 2 - 2, 50, 4, m.hp / max, hpCol(m.hp / max)); });
+    const a = this.app, b = this.b, must = !!b.need[this.by], cur = must ? -1 : this.me?.slot, tag = !must && this.me && B.canTag(b, this.me), T = b.teams[this.by]; text(g, must ? 'Who goes next?' : tag ? 'Tag in! The new one still gets a turn.' : 'Swap someone in. It uses your turn.', a.W / 2, y + 4, CREAM, { align: 0.5 });
+    const bh = Math.min(28, Math.floor((h - 22) / 4)); T.forEach((m, i) => { const max = statsOf(m).hp, yy = y + 16 + i * (bh + 3); a.button('sw' + i, 10, yy, a.W - 20, bh, { label: '', color: KIN[m.kind].el, off: m.hp <= 0 || i === cur, why: m.hp <= 0 ? 'Too worn out' : 'Already out there' }, () => { this.swapping = false; if (must) this.step({ type: 'send', slot: i }); else if (tag) this.step({ type: 'swap', slot: i }); else this.send({ type: 'swap', slot: i }); }); text(g, `${nameOf(m)}  Lv ${m.level}`, 18, yy + bh / 2 - 5, CREAM, { shadow: INK }); bar(g, a.W - 74, yy + bh / 2 - 2, 50, 4, m.hp / max, hpCol(m.hp / max)); });
     if (!must) a.button('swx', 10, y + 16 + 3 * (bh + 3), a.W - 20, bh, { label: 'Never mind', color: 'slate' }, () => { this.swapping = false; });
   }
   bagPanel(g, y, h) {
     const a = this.app, b = this.b, bag = b.bag[this.by], T = b.teams[this.by], u = this.me, down = T.findIndex(m => m.hp <= 0), full = u.mon.hp >= statsOf(u.mon).hp, bh = Math.min(28, Math.floor((h - 22) / 4)); text(g, 'Using something takes your turn', a.W / 2, y + 4, CREAM, { align: 0.5 });
-    ['burrito', 'coffee', 'tape'].forEach((k, i) => { const n = bag[k] || 0, why = !n ? 'You\'re out of those' : k === 'burrito' && full ? 'Not hungry' : k === 'coffee' && down < 0 ? 'Everybody\'s awake' : k === 'tape' && !(u.burn || u.root || u.soak || u.cd.some(c => c)) ? 'Nothing to fix' : ''; a.button('it' + k, 10, y + 16 + i * (bh + 3), a.W - 20, bh, { label: '', color: 'cream', off: !!why, why }, () => { this.bagging = false; this.send({ type: 'item', kind: k, slot: down }); }); text(g, `${ITEMS[k].name}  x${n}`, 18, y + 16 + i * (bh + 3) + 5, '#33241a'); text(g, ITEMS[k].text, 18, y + 16 + i * (bh + 3) + 16, '#7a6244'); });
-    a.button('swx', 10, y + 16 + 3 * (bh + 3), a.W - 20, bh, { label: 'Never mind', color: 'slate' }, () => { this.bagging = false; });
+    const need = b.units.some(o => o.owner && B.alive(o) && o.mon.hp < statsOf(o.mon).hp), cw = (a.W - 24) / 2, ch = Math.min(36, Math.floor((h - 26 - bh) / 2)); ['burrito', 'coffee', 'tape', 'spud'].forEach((k, i) => { const n = bag[k] || 0, why = !n ? k === 'spud' ? 'Only the potato truck has those' : 'You\'re out of those' : k === 'burrito' && full ? 'Not hungry' : k === 'coffee' && down < 0 ? 'Everybody\'s awake' : k === 'spud' && !need ? 'Nobody\'s hungry' : k === 'tape' && !(u.burn || u.root || u.soak || u.cd.some(c => c)) ? 'Nothing to fix' : ''; a.button('it' + k, 10 + (i % 2) * (cw + 4), y + 16 + (i >> 1) * (ch + 3), cw, ch, { label: `${ITEMS[k].short} x${n}`, sub: { burrito: 'heals a lot', coffee: 'wakes one up', tape: 'fixes one up', spud: 'heals everyone' }[k], color: 'cream', off: !!why, why }, () => { this.bagging = false; this.send({ type: 'item', kind: k, slot: down }); }); });
+    a.button('swx', 10, y + 16 + 2 * (ch + 3), a.W - 20, bh, { label: 'Never mind', color: 'slate' }, () => { this.bagging = false; });
   }
 }
 const a_on = a => a.emotes.on.has('mate');

@@ -16,13 +16,14 @@ function rnd(s) { // small seeded generator kept in the state, so fights can be 
 }
 
 // A round: every player acts once, in any order and at the same time. Then the foes act, quickest first.
-export function createBattle({ field, team, foes, seed = 1, wild = true, stones = 0, boss = false, owner = 'a', bag, perk }) {
+export function createBattle({ field, team, foes, seed = 1, wild = true, stones = 0, boss = false, owner = 'a', bag, perk, combo }) {
   const f = FIELDS[field];
   const tiles = f.rows.map(r => r.split(' ').map(c => ({ g: GROUND[c[0]], h: +c[1], fire: 0 })));
   const s = {
     field, w: tiles[0].length, hgt: tiles.length, tiles, units: [], seed: seed | 0, round: 0, phase: 'team', acted: {}, who: [], auto: {}, need: {}, stones: {}, bag: {}, perk: {}, used: {},
     wild, boss, over: null, caught: [], beaten: [], nextId: 1, teams: {},
   };
+  if (combo) s.combo = 1; // team-ups are on: learned in chapter two, so a fight from before that plays out as it always did
   foes.forEach((m, i) => addUnit(s, 'foe', null, { ...m }, -1, f.foes[i] || freeNear(s, f.foes[0])));
   enter(s, [], { by: owner, team, stones, bag, perk });
   startRound(s, []);
@@ -164,9 +165,16 @@ export function damage(s, u, slot, o, from = u, roll = 1) {
   if (far && !m.arc && tileAt(s, o.x, o.y).g === 'brush') { n *= 0.7; why.push('cover'); }
   if (o.soak > 0) { if (m.el === 'storm') { n *= 1.3; why.push('soaked'); } if (m.el === 'ember') n *= 0.8; }
   if (u.pump > 0) { n *= 1.25; why.push('riff'); }
+  if (teamUp(s, u, o)) { n *= 1.4; why.unshift('team'); }
   if (o.guard) { n *= 0.65; why.push('guard'); }
   return { n: Math.max(1, Math.round(n * roll)), why };
 }
+// Team-ups. A hit that soaks, burns, tangles, tires or shoves leaves the target open. The next hit from a different monster lands harder and closes it.
+const who = u => u.owner + ':' + u.slot;
+export const opens = k => !!(MOVES[k].status || MOVES[k].push || MOVES[k].tire);
+export const teamUp = (s, u, o) => !!s.combo && !!o.open && u.side === 'ally' && o.side === 'foe' && o.open.k !== who(u);
+export const canTag = (s, u) => !!s.combo && s.units.some(o => alive(o) && o.side === 'foe' && o.open?.k === who(u)); // you set it up yourself: swap, and the next one still gets to act
+function openUp(s, ev, u, o) { if (!s.combo || u.side !== 'ally' || o.side !== 'foe' || !alive(o)) return; o.open = { k: who(u), r: s.round }; ev.push({ e: 'open', id: o.id }); }
 // Why this attack can't touch that monster from here, in a few words. Empty when it can. The same rules as the attack itself.
 export function whyNot(s, u, slot, o) {
   const m = MOVES[movesOf(u)[slot]], A = aims(s, u, slot); if (A.some(a => targets(s, u, slot, a).includes(o))) return '';
@@ -245,12 +253,13 @@ function strike(s, ev, u, slot, aim, cells) {
   for (const { o, d } of aimed) {
     hits++; dealt += Math.min(d.n, o.mon.hp);
     hurt(s, ev, o, d.n, { why: d.why, el: m.el });
-    if (!alive(o)) continue;
+    if (!alive(o)) continue; if (d.why.includes('team')) delete o.open;
     if (m.status === 'burn' && KIN[o.mon.kind].el !== 'ember' && !WET.includes(tileAt(s, o.x, o.y).g)) { o.burn = 2; ev.push({ e: 'status', id: o.id, k: 'burn' }); }
     if (m.status === 'soak') { o.soak = 2; o.burn = 0; ev.push({ e: 'status', id: o.id, k: 'soak' }); }
     if (m.status === 'root' && !KIN[o.mon.kind].heavy) { o.root = 1; ev.push({ e: 'status', id: o.id, k: 'root' }); }
     if (m.tire) { movesOf(o).forEach((k, i) => { if (MOVES[k].rest) o.cd[i] = Math.max(o.cd[i], 2); }); ev.push({ e: 'status', id: o.id, k: 'tire' }); }
     if (m.push && alive(o)) push(s, ev, m.shape === 'burst' ? aim : from, o, m.push);
+    if (opens(key) && !d.why.includes('team')) openUp(s, ev, u, o);
   }
   if (m.drain && dealt && alive(u)) {
     const n = Math.min(Math.round(dealt * m.drain), statsOf(u.mon).hp - u.mon.hp);
@@ -293,7 +302,8 @@ function end(s, ev, u) {
   u.justFire = false;
 }
 function startRound(s, ev) {
-  s.round++; s.phase = 'team'; s.acted = {};
+  s.round++; if (s.combo) for (const u of s.units) if (u.open && s.round > u.open.r + 1) delete u.open; // a setup lasts this round and the next
+  s.phase = 'team'; s.acted = {};
   if (s.round > 1) { for (const row of s.tiles) for (const t of row) if (t.fire > 0) t.fire--; ev.push({ e: 'round', n: s.round }); }
   for (const u of s.units.filter(q => q.side === 'ally' && alive(q))) begin(s, ev, u);
   checkOver(s, ev);
@@ -385,20 +395,21 @@ function one(s, ev, u, cmd) {
   }
   if (cmd.type === 'swap') {
     const m = s.teams[u.owner]?.[cmd.slot]; if (!m || m.hp <= 0 || cmd.slot === u.slot) return false;
-    u.gone = true; const n = addUnit(s, 'ally', u.owner, m, cmd.slot, [u.x, u.y]);
-    ev.push({ e: 'swap', out: u.id, id: n.id }); return 'end';
+    const tag = canTag(s, u); u.gone = true; const n = addUnit(s, 'ally', u.owner, m, cmd.slot, [u.x, u.y]);
+    ev.push({ e: 'swap', out: u.id, id: n.id, ...(tag ? { tag: 1 } : {}) }); return tag ? 'go' : 'end';
   }
   if (cmd.type === 'item') { // something from the pocket. It takes the turn.
     const b = s.bag[u.owner], k = cmd.kind; if (!b || !(b[k] > 0)) return false;
     if (k === 'burrito') { const max = statsOf(u.mon).hp, n = Math.min(max - u.mon.hp, Math.round(max * 0.6)); if (n <= 0) return false; b[k]--; u.mon.hp += n; ev.push({ e: 'item', id: u.id, k }, { e: 'heal', id: u.id, n, hp: u.mon.hp }); if (rnd(s) < 0.2) { u.root = Math.max(u.root, 2); ev.push({ e: 'status', id: u.id, k: 'gut' }); } return 'end'; }
     if (k === 'coffee') { const m = s.teams[u.owner][cmd.slot]; if (!m || m.hp > 0) return false; b[k]--; m.hp = Math.round(statsOf(m).hp * 0.5); ev.push({ e: 'item', id: u.id, k, slot: cmd.slot }); return 'end'; }
+    if (k === 'spud') { const hurtOnes = s.units.filter(o => o.side === 'ally' && alive(o) && o.mon.hp < statsOf(o.mon).hp); if (!hurtOnes.length) return false; b[k]--; ev.push({ e: 'item', id: u.id, k }); for (const o of hurtOnes) { const max = statsOf(o.mon).hp, n = Math.min(max - o.mon.hp, Math.round(max * 0.45)); o.mon.hp += n; ev.push({ e: 'heal', id: o.id, n, hp: o.mon.hp }); } return 'end'; }
     if (k === 'tape') { if (!(u.burn || u.root || u.soak || u.cd.some(c => c > 0))) return false; b[k]--; u.burn = u.root = u.soak = 0; u.cd = [0, 0, 0, 0]; ev.push({ e: 'item', id: u.id, k }, { e: 'status', id: u.id, k: 'fixed' }); return 'end'; }
     return false;
   }
   if (cmd.type === 'trick') { // each roommate has one, once a fight, and it doesn't take the turn
     const p = s.perk[u.owner]; if (!p || s.used[u.owner]) return false;
     if (p === 'guitar') { for (const o of s.units) if (o.side === 'ally' && alive(o)) o.pump = 1; s.used[u.owner] = 1; ev.push({ e: 'riff', id: u.id }); return 'go'; }
-    const o = reelTargets(s, u).find(t => t.id === cmd.id); if (!o) return false; s.used[u.owner] = 1; ev.push({ e: 'reel', id: u.id, to: o.id }); pull(s, ev, u, o, 2); return 'go';
+    const o = reelTargets(s, u).find(t => t.id === cmd.id); if (!o) return false; s.used[u.owner] = 1; ev.push({ e: 'reel', id: u.id, to: o.id }); pull(s, ev, u, o, 2); openUp(s, ev, u, o); return 'go';
   }
   if (cmd.type === 'guard') { u.guard = true; ev.push({ e: 'guard', id: u.id }); return 'end'; }
   return false;

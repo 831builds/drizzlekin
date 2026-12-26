@@ -1,5 +1,7 @@
 // Music and sounds, written and played by code. The tunes are original to this game.
-import { SONGS2, renderSong2, SFX2 } from './tunes.js';
+import { SONGS2, VOICES2, BEATS2, renderSong2, SFX2 } from './tunes.js';
+import { SONGS3, VOICES3, BEATS3, SFX3 } from './tunes3.js';
+Object.assign(SONGS2, SONGS3); Object.assign(VOICES2, VOICES3); Object.assign(BEATS2, BEATS3);
 const RATE = 24000;
 const SEMI = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
 const freq = n => { const m = /^([A-G][#b]?)(\d)$/.exec(n); return 440 * 2 ** ((SEMI[m[1]] + (+m[2] + 1) * 12 - 69) / 12); };
@@ -167,6 +169,7 @@ const SFX = {
   catch: () => [392, 523, 587, 784, 1047].forEach((f, i) => beep(f, f, i === 4 ? 0.4 : 0.12, 'triangle', 0.2, i * 0.1)), win: () => [[587, 0], [740, 0.12], [880, 0.24], [784, 0.42], [988, 0.54], [1175, 0.7]].forEach(([f, t], i) => { beep(f, f, i === 5 ? 0.6 : 0.16, 'square', 0.07, t); beep(f / 2, f / 2, i === 5 ? 0.6 : 0.16, 'triangle', 0.16, t); }),
   level: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, f, 0.1, 'square', 0.07, i * 0.06)), alert: () => { beep(880, 880, 0.06, 'square', 0.1); beep(1320, 1320, 0.12, 'square', 0.1, 0.07); }, bell: () => [523, 1318, 1760, 2637].forEach((f, i) => beep(f, f * 0.998, 2.2 - i * 0.4, 'sine', 0.2 - i * 0.04)), umbrella: () => { hiss(0.12, 500, 1800, 0.3); beep(180, 360, 0.1, 'triangle', 0.2); }, save: () => beep(990, 1320, 0.07, 'sine', 0.05),
 };
-Object.assign(SFX, SFX2((...v) => beep(...v), (...v) => hiss(...v)));
+Object.assign(SFX, SFX2((...v) => beep(...v), (...v) => hiss(...v)), SFX3((...v) => beep(...v), (...v) => hiss(...v)));
 export function warm(name) { if (ctx && !ready[name]) music2(name); } // get a song ready before it's needed
+export function tone(f, len = 0.25, type = 'triangle', v = 0.22) { globalThis.__heard?.('tone'); if (!ctx || muted || ctx.state !== 'running') return; try { beep(f, f, len, type, v); beep(f * 2, f * 2, len * 0.5, 'sine', v * 0.25); } catch { /* sound is optional */ } }
 export function sfx(name) { globalThis.__heard?.(name); if (!ctx || muted || ctx.state !== 'running') return; try { SFX[name]?.(); } catch { /* sound is optional */ } }

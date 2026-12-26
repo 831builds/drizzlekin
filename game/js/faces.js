@@ -347,4 +347,5 @@ export const CAST3 = {
   ron: { coat: 'plum', tee: 'cream', skin: 0, hair: 'blond', hs: 'thin', mus: 1, wear: 'vest', legs: 'khaki', build: 'slim', tall: 1, hold: 'dart', flight: 'red', face: { fw: -1.4, jw: -1, jl: 2, nose: 'long', eye: 'heavy', iris: 'blue', brow: 2, bags: 2, age: 2, ear: 1 } },
   don: { coat: 'plum', tee: 'yellow', skin: 1, hair: 'grey', hs: 'bald', beard: 2, wear: 'vest', legs: 'khaki', build: 'broad', hold: 'dart', flight: 'teal', face: { fw: 1.6, jw: 2, jl: -0.6, jowl: 1, nose: 'bulb', eye: 'narrow', iris: 'dark', brow: 3, age: 2, ear: 1, teeth: 'gap' } },
 };
+Object.assign(CAST, CAST3); // so they can walk around too
 export { MOODS, FACES };

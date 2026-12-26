@@ -1,5 +1,7 @@
 // Monsters, attacks, elements and battlefields. Everything here is original to this game.
 
+import { MOVES3, KIN3, FIELDS3 } from './data3.js';
+
 // Nine elements and Plain. Each is strong against two others and weak against two.
 export const ELEMENTS = {
   ember: { name: 'Ember', beats: ['moss', 'grime'], col: '#f0803c', dark: '#7a2f1c', why: 'Ember burns Moss and Grime' },
@@ -20,6 +22,7 @@ export const ITEMS = {
   burrito: { name: 'Gas station burrito', short: 'Burrito', cost: 6, text: 'Heals a lot. Might backfire.' },
   coffee: { name: 'Cold coffee', short: 'Coffee', cost: 5, text: 'Wakes up a worn-out monster.' },
   tape: { name: 'Duct tape', short: 'Tape', cost: 4, text: 'Fixes burns, tangles and tired attacks.' },
+  spud: { name: 'Loaded potato', short: 'Potato', cost: 7, text: 'Heals your whole side.' }, // only at the potato truck
 };
 // The two roommates. Each one has a trick that works once per fight.
 export const GUYS = {
@@ -186,6 +189,7 @@ export const KIN = {
     way: 'Walks, and the bridge feels it', style: 'Big hits you can see coming', note: 'Slept under the covered bridge for ninety years. Somebody rang something.',
   },
 };
+Object.assign(MOVES, MOVES3); Object.assign(KIN, KIN3);
 export const STARTERS = ['kindlaze', 'penillon'];
 export const WILD = ['sluggage', 'cartwheeze', 'honkadove', 'bassackward', 'kettlecraw'];
 export const nameOf = m => m.nick || KIN[m.kind].name;
@@ -337,3 +341,4 @@ export const FIELDS = {
     ], ally: [3, 7], foes: [[3, 1]],
   },
 };
+Object.assign(FIELDS, FIELDS3);

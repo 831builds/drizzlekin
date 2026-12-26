@@ -1,6 +1,7 @@
 // How each monster looks, as shapes. t is the breathing cycle (0 to 1). act: idle, hit (lunge), hurt, sleep. All faces look left.
 import { paint, ramp, E, C, D, P, hash } from './pix.js';
 import { DRAW2, BOX2 } from './art_kin.js';
+import { DRAW3, BOX3 } from './art_kin3.js';
 
 const R = {
   bark: ramp('#2a1812', '#4a2c20', '#6d4430', '#8f6142', '#b38259', '#d3a87a'),
@@ -260,8 +261,8 @@ const DRAW = {
     return o;
   },
 };
-Object.assign(DRAW, DRAW2);
-export const BOX = { mudgeon: [96, 80], ...BOX2 };
+Object.assign(DRAW, DRAW2, DRAW3);
+export const BOX = { mudgeon: [96, 80], ...BOX2, ...BOX3 };
 const cache = new Map();
 // A ready picture of a monster. frame 0 to 7, act as above, size 1 is the battle size.
 export function kinSprite(kind, { frame = 0, act = 'idle', size = 1, flip = false, blink = false, tint = null } = {}) {

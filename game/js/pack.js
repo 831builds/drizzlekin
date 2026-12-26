@@ -1,10 +1,11 @@
 // Everything that opens over the game: the pack, the map, the shop, picking a stray, voting, trading and the end card.
-import { text, textW, wrap, slab, box, bar, hpCol, sfx, clamp, CREAM, INK, GOLD, PAPER, DIM, icon } from './app.js';
+import { text, textW, wrap, slab, box, bar, hpCol, sfx, music, clamp, CREAM, INK, GOLD, PAPER, DIM, icon } from './app.js';
 import { kinSprite } from './kinart.js';
 import { KIN, MOVES, ELEMENTS, ITEMS, GUYS, statsOf, xpFor, nameOf } from './data.js';
 import { AREAS } from './areas.js';
 import { person, PICK, CAST } from './people.js';
 import { NOOR, PICKTEXT, CARD } from './words.js';
+import { SPUD, CARD2 } from './words2.js';
 import { T } from './ground.js';
 import { makeCanvas } from './pix.js';
 import { Trade, settleTrades, canOffer } from './trade.js';
@@ -38,7 +39,7 @@ export function openMenu(a, start = 'crew') {
     function bag(g, X, Y, W0, B) {
       text(g, `$${S.money}`, X, Y, '#2f7a4c', { size: 2 }); text(g, `${S.stones} rock${S.stones === 1 ? '' : 's'} for throwing`, X + W0, Y + 4, mid, { align: 1 }); let yy = Y + 24;
       for (const [k, d] of Object.entries(ITEMS)) { slab(g, X, yy, W0, 36, '#dcc498', 2); slab(g, X + 1, yy + 1, W0 - 2, 34, '#efdcb4', 2); thing(g, k, X + 18, yy + 18); text(g, d.name, X + 38, yy + 7, dark); text(g, 'x' + S.items[k], X + W0 - 8, yy + 7, dark, { align: 1 }); text(g, d.text, X + 38, yy + 20, mid); yy += 39; }
-      yy += 4; label(g, 'Use them in a fight, or feed a burrito to someone in Crew. Find more around town, win them, or buy them at Snacks.', X, yy, W0, mid, 4);
+      yy += 4; label(g, 'Use them in a fight, or feed a burrito to someone in Crew. Find more around town, win them, or buy them.', X, yy, W0, mid, 4);
       const seen = Object.keys(S.seen).filter(k => KIN[k]); yy = B - 58; text(g, `Met so far: ${seen.length}`, X, yy, dark); seen.slice(0, 9).forEach((k, i) => face(g, { kind: k }, X + i * 21, yy + 12, 24, 30, { size: 0.62 }));
     }
     function look(g, X, Y, W0, B) { outfit(a, g, X, Y, W0, B, S, t, () => { a.env.keepMe?.(); a.together?.hello(); }); }
@@ -52,6 +53,7 @@ export function openMenu(a, start = 'crew') {
 export function thing(g, k, x, y) { // a little picture of an item
   const R = (c, a, b, w, h) => { g.fillStyle = c; g.fillRect(Math.round(x + a), Math.round(y + b), w, h); };
   if (k === 'burrito') { R('#4a3020', -11, -6, 22, 12); R('#c8ccd4', -10, -5, 12, 10); R('#eef0f4', -10, -5, 12, 2); R('#9aa0ac', -6, -2, 1, 7); R('#9aa0ac', -1, -4, 1, 8); R('#e8c48c', 2, -5, 8, 10); R('#f8e0b0', 2, -5, 8, 2); R('#6a8a34', 8, -2, 2, 2); R('#a84028', 8, 1, 2, 2); }
+  if (k === 'spud') { R('#4a2c14', -10, -4, 20, 11); R('#a8683a', -9, -3, 18, 9); R('#c88a50', -9, -3, 18, 3); R('#fbe6a8', -6, -6, 12, 6); R('#f8c840', -5, -7, 9, 3); R('#5cb044', -2, -9, 2, 3); R('#c8402c', 3, -8, 3, 2); R('#ffffff', -4, -5, 4, 2); }
   if (k === 'coffee') { R('#3a2a20', -7, -10, 14, 20); R('#eee6d6', -6, -7, 12, 16); R('#ffffff', -6, -7, 3, 16); R('#7a4a2c', -6, -2, 12, 6); R('#c8a06c', -4, 0, 8, 2); R('#4a3428', -7, -9, 14, 3); R('#8a6a54', -7, -9, 14, 1); }
   if (k === 'tape') { for (let j = -9; j <= 9; j++) { const w = Math.round(Math.sqrt(81 - j * j)); R('#3a3e48', -w - 1, j, w * 2 + 2, 1); } for (let j = -8; j <= 8; j++) { const w = Math.round(Math.sqrt(64 - j * j)); R(j < -2 ? '#c4cad4' : '#98a0ac', -w, j, w * 2, 1); } for (let j = -4; j <= 4; j++) { const w = Math.round(Math.sqrt(16 - j * j)); R('#7a5a34', -w - 1, j, w * 2 + 2, 1); R('#efdcb4', -w + 1, j, Math.max(0, w * 2 - 2), 1); } R('#98a0ac', 5, 6, 8, 3); }
 }
@@ -68,21 +70,22 @@ export function openMap(a) {
   let t = 0; const S = a.state, A = AREAS[S.area], close = () => { a.over = null; };
   a.over = { close, draw(g, dt) {
     t += dt; shade(g, a, 0.6); const w = a.W, x = 5, y = a.safeT + 8, mw = w - 34, k = mw / (A.w * T), mh = Math.round(A.h * T * k), h = Math.min(a.H - a.safeB - y - 8, mh + 190); box(g, x, y, w - 10, h); text(g, A.name, x + 12, y + 10, dark, { size: 2 }); a.button('close', w - 37, y + 6, 26, 24, { icon: 'x', color: 'red' }, () => { sfx('back'); close(); });
-    if (!maps.has(A.id)) { const c = makeCanvas(mw, mh), q = c.getContext('2d'); q.imageSmoothingEnabled = true; q.fillStyle = '#2f7d98'; q.fillRect(0, 0, mw, mh); for (let j = 0; j < A.h * T; j += 96) for (let i = 0; i < A.w * T; i += 96) q.drawImage(A.paint(i, j, 96, 96), i * k, j * k, 96 * k + 1, 96 * k + 1); for (const o of A.things) if (o.solid && shown(o, z => a.tale.done(z))) q.drawImage(o.s.img, (o.x - o.s.ax) * k, (o.y - o.s.ay) * k, o.s.w * k, o.s.h * k); maps.set(A.id, c); }
-    const mx = x + 12, my = y + 34; g.fillStyle = INK; g.fillRect(mx - 1, my - 1, mw + 2, mh + 2); g.drawImage(maps.get(A.id), mx, my); const dot = (px, py, c, big) => { const X = Math.round(mx + px * k), Y = Math.round(my + py * k), r = big ? 3 : 2; g.fillStyle = INK; g.fillRect(X - r - 1, Y - r - 1, r * 2 + 3, r * 2 + 3); g.fillStyle = c; g.fillRect(X - r, Y - r, r * 2 + 1, r * 2 + 1); };
-    if (A.id === 'block') { dot(...A.spots.stop, '#4fb8e0'); dot(...A.spots.store, '#e8b23a'); } const T2 = a.together, p = a.tale.room && T2.visible(); if (p) dot(p.x, p.y, '#5cd0b4', 1); if (Math.sin(t * 6) > -0.4) dot(S.x, S.y, '#ffffff', 1);
-    let yy = my + mh + 8; const key = (c, s, X) => { g.fillStyle = INK; g.fillRect(X, yy, 7, 7); g.fillStyle = c; g.fillRect(X + 1, yy + 1, 5, 5); text(g, s, X + 11, yy, dark); }; key('#ffffff', 'You', mx); if (A.id === 'block') { key('#4fb8e0', 'Bus stop', mx + 44); key('#e8b23a', 'Snacks', mx + 104); } yy += 14; label(g, a.tale.goal() || '', mx, yy, mw, '#8a3a4c'); yy += 16;
-    if (a.tale.room) { text(g, T2.here ? `${T2.name} is ${T2.area === S.area ? 'right here' : T2.area === 'flat' ? 'at home' : 'outside'}${T2.mode === '!' ? ', in a fight' : ''}` : `${T2.name} isn't on right now`, mx, yy, dark); yy += 14; if (T2.canGo() && T2.mode !== '!') a.button('goto', mx, yy, mw, 28, { label: `Go to ${T2.name}`, color: 'gold', main: 1 }, () => T2.go(T2.o.free)); }
+    if (!maps.has(A.id + a.tale.done('lights'))) { const c = makeCanvas(mw, mh), q = c.getContext('2d'); q.imageSmoothingEnabled = true; q.fillStyle = '#2f7d98'; q.fillRect(0, 0, mw, mh); for (let j = 0; j < A.h * T; j += 96) for (let i = 0; i < A.w * T; i += 96) q.drawImage(A.paint(i, j, 96, 96), i * k, j * k, 96 * k + 1, 96 * k + 1); for (const o of A.things) if (o.solid && shown(o, z => a.tale.done(z))) q.drawImage(o.s.img, (o.x - o.s.ax) * k, (o.y - o.s.ay) * k, o.s.w * k, o.s.h * k); maps.set(A.id + a.tale.done('lights'), c); }
+    const mx = x + 12, my = y + 34; g.fillStyle = INK; g.fillRect(mx - 1, my - 1, mw + 2, mh + 2); g.drawImage(maps.get(A.id + a.tale.done('lights')), mx, my); const dot = (px, py, c, big) => { const X = Math.round(mx + px * k), Y = Math.round(my + py * k), r = big ? 3 : 2; g.fillStyle = INK; g.fillRect(X - r - 1, Y - r - 1, r * 2 + 3, r * 2 + 3); g.fillStyle = c; g.fillRect(X - r, Y - r, r * 2 + 1, r * 2 + 1); };
+    const PL = { block: [['stop', '#4fb8e0', 'Bus stop'], ['store', '#e8b23a', 'Snacks']], strip: [['stop', '#4fb8e0', 'Bus stop'], ['truck', '#e8b23a', 'Potatoes'], ['bardoor', '#ec78b0', 'Bar']] }[A.id] || []; PL.forEach(([s, c]) => dot(...A.spots[s], c)); const T2 = a.together, p = a.tale.room && T2.visible(); if (p) dot(p.x, p.y, '#5cd0b4', 1); if (Math.sin(t * 6) > -0.4) dot(S.x, S.y, '#ffffff', 1);
+    let yy = my + mh + 8; const key = (c, s, X) => { g.fillStyle = INK; g.fillRect(X, yy, 7, 7); g.fillStyle = c; g.fillRect(X + 1, yy + 1, 5, 5); text(g, s, X + 11, yy, dark); }; key('#ffffff', 'You', mx); { let X = mx + 34; PL.forEach(([, c, s]) => { key(c, s, X); X += textW(s) + 17; }); } yy += 14; label(g, a.tale.goal() || '', mx, yy, mw, '#8a3a4c'); yy += 16;
+    if (a.tale.room) { text(g, T2.here ? `${T2.name} is ${T2.area === S.area ? 'right here' : { flat: 'at home', block: 'on the block', strip: 'on Blister Street', bar: 'at the bar', cellar: 'in the cellar' }[T2.area] || 'around'}${T2.mode === '!' ? ', in a fight' : ''}` : `${T2.name} isn't on right now`, mx, yy, dark); yy += 14; if (T2.canGo() && T2.mode !== '!') a.button('goto', mx, yy, mw, 28, { label: `Go to ${T2.name}`, color: 'gold', main: 1 }, () => T2.go(T2.o.free)); }
   } };
 }
 
 // --- the corner store ---
-export function openShop(a) {
-  let t = 0, line = NOOR.hi[(a.state.visits = (a.state.visits || 0) + 1) === 1 ? 0 : 1 + (a.state.visits % 2)]; const S = a.state, close = () => { a.over = null; a.store(); a.tell(NOOR.bye[S.visits % 2], 2.6); };
+export function openShop(a, who = 'noor') { // Noor's Snacks, or the potato truck
+  const N = who === 'pilar' ? SPUD : NOOR, sells = who === 'pilar' ? ['spud', 'coffee', 'tape'] : ['burrito', 'coffee', 'tape'], hers = who === 'pilar' ? 'Pilar' : 'Noor';
+  let t = 0, line = N.hi[(a.state.visits = (a.state.visits || 0) + 1) === 1 ? 0 : 1 + (a.state.visits % 2)]; const S = a.state, close = () => { a.over = null; a.store(); a.tell(N.bye[S.visits % 2], 2.6); };
   a.over = { close, draw(g, dt) {
-    t += dt; shade(g, a, 0.55); const w = a.W, x = 5, y = a.safeT + 8, h = Math.min(a.H - a.safeB - y - 8, 330); box(g, x, y, w - 10, h); const s = person(CAST.noor, 'down', 0); slab(g, x + 10, y + 12, 48, 50, '#2f939a', 2); g.save(); g.beginPath(); g.rect(x + 11, y + 13, 46, 48); g.clip(); g.drawImage(s.img, x + 34 - s.ax, y + 62 - s.ay); g.restore(); text(g, 'Noor', x + 66, y + 13, '#1f6a74'); label(g, line, x + 66, y + 25, w - 90, dark, 4); a.button('close', w - 37, y + h - 34, 26, 26, { icon: 'x', color: 'red' }, () => { sfx('back'); close(); }); text(g, `You have $${S.money}`, x + 12, y + h - 26, '#2f7a4c');
-    const buy = (k, cost, n, give) => () => { if (S.money < cost) { sfx('no'); line = NOOR.poor; return; } if (n >= 9) { sfx('no'); line = NOOR.full; return; } S.money -= cost; give(); sfx('cash'); line = { burrito: 'Bold.', coffee: 'It was hot once.', tape: 'What did you break?', rock: 'You know those are free outside, right?' }[k]; };
-    const rows = [...Object.entries(ITEMS).map(([k, d]) => [k, d.name, d.text, d.cost, S.items[k], () => { S.items[k]++; }]), ['rock', 'A bag of rocks', 'Three. For bonking.', 4, S.stones, () => { S.stones += 3; }]]; rows.forEach(([k, n, d, c, have, give], i) => { const yy = y + 72 + i * 48; if (yy + 44 > y + h - 34) return; slab(g, x + 8, yy, w - 26, 44, '#dcc498', 2); slab(g, x + 9, yy + 1, w - 28, 42, '#efdcb4', 2); if (k === 'rock') { icon(g, 'stone', x + 20, yy + 16, '#7a6a5a'); icon(g, 'stone', x + 27, yy + 21, '#5e4f4c'); } else thing(g, k, x + 27, yy + 22); text(g, n, x + 48, yy + 6, dark); label(g, d, x + 48, yy + 18, w - 120, mid); a.button('buy' + k, w - 62, yy + 9, 40, 26, { label: '$' + c, color: S.money >= c ? 'gold' : 'cream' }, buy(k, c, have, give)); text(g, 'x' + have, w - 68, yy + 6, mid, { align: 1 }); });
+    t += dt; shade(g, a, 0.55); const w = a.W, x = 5, y = a.safeT + 8, h = Math.min(a.H - a.safeB - y - 8, 330); box(g, x, y, w - 10, h); const s = person(CAST[who], 'down', 0); slab(g, x + 10, y + 12, 48, 50, '#2f939a', 2); g.save(); g.beginPath(); g.rect(x + 11, y + 13, 46, 48); g.clip(); g.drawImage(s.img, x + 34 - s.ax, y + 62 - s.ay); g.restore(); text(g, hers, x + 66, y + 13, '#1f6a74'); label(g, line, x + 66, y + 25, w - 90, dark, 4); a.button('close', w - 37, y + h - 34, 26, 26, { icon: 'x', color: 'red' }, () => { sfx('back'); close(); }); text(g, `You have $${S.money}`, x + 12, y + h - 26, '#2f7a4c');
+    const buy = (k, cost, n, give) => () => { if (S.money < cost) { sfx('no'); line = N.poor; return; } if (n >= 9) { sfx('no'); line = N.full; return; } S.money -= cost; give(); sfx('cash'); line = { burrito: 'Bold.', coffee: 'It was hot once.', tape: 'What did you break?', spud: 'Two hands. Respect it.', rock: 'You know those are free outside, right?' }[k]; };
+    const rows = [...sells.map(k => [k, ITEMS[k]]).map(([k, d]) => [k, d.name, d.text, d.cost, S.items[k], () => { S.items[k]++; }]), ['rock', 'A bag of rocks', 'Three. For bonking.', 4, S.stones, () => { S.stones += 3; }]]; rows.forEach(([k, n, d, c, have, give], i) => { const yy = y + 72 + i * 48; if (yy + 44 > y + h - 34) return; slab(g, x + 8, yy, w - 26, 44, '#dcc498', 2); slab(g, x + 9, yy + 1, w - 28, 42, '#efdcb4', 2); if (k === 'rock') { icon(g, 'stone', x + 20, yy + 16, '#7a6a5a'); icon(g, 'stone', x + 27, yy + 21, '#5e4f4c'); } else thing(g, k, x + 27, yy + 22); text(g, n, x + 48, yy + 6, dark); label(g, d, x + 48, yy + 18, w - 120, mid); a.button('buy' + k, w - 62, yy + 9, 40, 26, { label: '$' + c, color: S.money >= c ? 'gold' : 'cream' }, buy(k, c, have, give)); text(g, 'x' + have, w - 68, yy + 6, mid, { align: 1 }); });
   } };
 }
 
@@ -116,11 +119,11 @@ export async function openTrade(a, asked) {
 }
 
 // --- the end of the chapter ---
-export function openCard(a) {
-  let t = 0; const S = a.state, close = () => { a.over = null; a.store(); };
+export function openCard(a, n = 1) {
+  const C = n === 2 ? CARD2 : CARD; let t = 0; if (n === 2) music('canoe'); const S = a.state, close = () => { a.over = null; a.store(); if (n === 2) music(AREAS[S.area].song); };
   a.over = { close, draw(g, dt) {
-    t += dt; shade(g, a, Math.min(0.88, t)); if (t < 0.6) return; const w = a.W, y = a.safeT + Math.round(a.H * 0.14); text(g, CARD.title, w / 2, y, '#f0c878', { align: 0.5 }); text(g, CARD.sub, w / 2, y + 14, CREAM, { align: 0.5, size: 4, outline: '#5a2030' }); g.fillStyle = '#8a3a4c'; g.fillRect(w / 2 - 50, y + 52, 100, 1);
-    const R = [['Time awake', `${Math.floor(S.time / 60)} min`], ['Fights', S.fights], ['In your crew', S.team.length + S.box.length], ['Cash on hand', '$' + S.money], ['Rent', 'square, sort of']]; R.forEach(([k, v], i) => { if (t < 1 + i * 0.35) return; text(g, k, w / 2 - 74, y + 66 + i * 15, DIM); text(g, String(v), w / 2 + 74, y + 66 + i * 15, CREAM, { align: 1 }); }); S.team.forEach((m, i) => { const s = kinSprite(m.kind, { size: 0.9, frame: Math.floor(t * 7 + i * 3) % 8 }); g.drawImage(s.img, Math.round(w / 2 + (i - (S.team.length - 1) / 2) * 56 - s.ax), Math.round(y + 200 - s.ay)); });
-    if (t > 3) { label(g, CARD.next, w / 2 - textW(CARD.next) / 2, y + 216, w, GOLD); a.button('ok', 30, a.H - a.safeB - 62, w - 60, 36, { label: 'Keep wandering', color: 'gold', main: 1 }, close); }
+    t += dt; shade(g, a, Math.min(0.88, t)); if (t < 0.6) return; const w = a.W, y = a.safeT + Math.round(a.H * 0.14); text(g, C.title, w / 2, y, '#f0c878', { align: 0.5 }); text(g, C.sub, w / 2, y + 14, CREAM, { align: 0.5, size: 4, outline: '#5a2030' }); g.fillStyle = '#8a3a4c'; g.fillRect(w / 2 - 50, y + 52, 100, 1);
+    const R = [['Time awake', `${Math.floor(S.time / 60)} min`], ['Fights', S.fights], ['In your crew', S.team.length + S.box.length], ['Cash on hand', '$' + S.money], n === 2 ? ['The tab', 'torn up'] : ['Rent', 'square, sort of']]; R.forEach(([k, v], i) => { if (t < 1 + i * 0.35) return; text(g, k, w / 2 - 74, y + 66 + i * 15, DIM); text(g, String(v), w / 2 + 74, y + 66 + i * 15, CREAM, { align: 1 }); }); S.team.forEach((m, i) => { const s = kinSprite(m.kind, { size: 0.9, frame: Math.floor(t * 7 + i * 3) % 8 }); g.drawImage(s.img, Math.round(w / 2 + (i - (S.team.length - 1) / 2) * 56 - s.ax), Math.round(y + 200 - s.ay)); });
+    if (t > 3) { label(g, C.next, w / 2 - textW(C.next) / 2, y + 216, w, GOLD); a.button('ok', 30, a.H - a.safeB - 62, w - 60, 36, { label: 'Keep wandering', color: 'gold', main: 1 }, close); }
   } };
 }

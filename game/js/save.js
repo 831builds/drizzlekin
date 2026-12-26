@@ -5,8 +5,8 @@ const mine = () => { try { return who ? pretend : globalThis.localStorage || nul
 export const store = { get: k => { try { return JSON.parse(mine().getItem('drizzlekin.main.' + k)); } catch { return null; } }, set: (k, v) => { try { mine().setItem('drizzlekin.main.' + k, JSON.stringify(v)); } catch { /* private window */ } } };
 // Every release that changes what a save looks like gets the next number and one step here. A step takes the old game and gives
 // back the new one with everything still in it. Never remove a step, and never drop a save because its number is old.
-export const VERSION = 2;
-export const STEPS = { 1: S => ({ ...S, box: S.box || [], items: S.items || {}, found: S.found || {} }) }; // STEPS[n] turns version n into n + 1
+export const VERSION = 3;
+export const STEPS = { 1: S => ({ ...S, box: S.box || [], items: S.items || {}, found: S.found || {} }), 2: S => ({ ...S, items: { spud: 0, ...S.items }, hints: S.hints || {} }) }; // STEPS[n] turns version n into n + 1
 export const upgrade = d => { // a save of any age in, one for this build out. Null when there is nothing in it, { newer: true } when this page is the old one
   if (!d || typeof d !== 'object' || !d.state || !Array.isArray(d.state.team) || !d.state.flags) return null; let v = d.v || 1, S = d.state; if (v > VERSION) return { newer: true, at: d.at, v };
   for (; v < VERSION; v++) S = STEPS[v](S); return { v, at: d.at, state: S };

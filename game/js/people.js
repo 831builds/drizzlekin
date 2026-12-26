@@ -31,6 +31,26 @@ const BOOT = ramp('#16100e', '#34241e', '#4e382c', '#6c5040', '#8e6e58'), SNEAK 
 const PACK = ramp('#3a1c14', '#6e3422', '#99502e', '#bf7440', '#dd9c5c'), WOOD = ramp('#2e1a10', '#5c3820', '#865630', '#ac7844', '#cd9c62', '#e8c48c'), PAPER = ramp('#4a4a54', '#b0b0a8', '#d2d0c4', '#ebe8da', '#fbf9f0', '#ffffff');
 const STEEL = ramp('#1e2432', '#4a5468', '#7c889c', '#aebac8', '#dce6ee'), STRAW = ramp('#4a300c', '#94681a', '#c08a2c', '#dcb04c', '#f4d480'), CONE = ramp('#5a1c08', '#c04a10', '#ec6c18', '#fc9438', '#ffbe78', '#ffe6c0'), GUM = ramp('#3a1418', '#7a2c30', '#a84440', '#cc6858', '#e89880');
 const INK = [30, 20, 28], EYEW = [246, 240, 228];
+function dress(o, dot, L, { w, sh, hip, hy, side, back, sk, hr, coat, tee, hold }) {
+  const front = !side && !back, R = Math.round, wear = L.wear, X = side ? -4 : 0;
+  const sleeve = p => p.ramp === coat && p.k === 'c' && (/^a(-?1)?$/.test(p.g || '') || (side && p.up === -0.2));
+  if (wear === 'vest') for (const p of o) if (sleeve(p)) p.ramp = tee;
+  if (wear === 'tank') for (const p of o) if (sleeve(p)) { p.ramp = sk; p.r *= 1.25; p.r2 *= 1.2; }
+  if (wear === 'sequin') for (const p of o) if (p.ramp === coat) p.tex = (x, y) => (hash(R(x * 1.3), R(y * 1.3), 9) > 0.62 ? 0.42 : -0.08);
+  if (wear === 'suit' && !back) for (let i = 0; i < 7; i++) dot(X, R(sh + 2 + i), COATS.plum[i ? 2 : 4]);
+  if (wear === 'bowl' && front) o.push(C(tee, X - 2.6, sh + 0.8, 1.1, X - 1, sh + 3, 0.8, { up: 0.2 }), C(tee, X + 2.6, sh + 0.8, 1.1, X + 1, sh + 3, 0.8, { up: 0.1 }));
+  if (L.hs === 'braid') for (let i = 0; i < 5; i++) o.push(E(hr, (front ? -5 : side ? 4.6 : 0) + (i % 2 ? 0.6 : -0.6), hy + 3.4 + i * 2.1, 1.9 - i * 0.12, 1.6, { g: 'br' + i }));
+  if (L.pomp) o.push(E(hr, side ? -2 : 0.6, hy - 6.6, 5.6, 2.9, { g: 'pm' }));
+  if (L.goggles && !back) for (const x of side ? [-3.6] : [-2.6, 2.6]) o.push(E(STEEL, x, hy - 4.6, 2.2, 1.9, { g: 'g' + x }), E(COATS.teal, x, hy - 4.6, 1.3, 1.1, { g: 'g' + x, soft: 1 }));
+  if (back || !['knit', 'mic', 'book', 'cue', 'dart'].includes(hold)) return;
+  const x = side ? -w - 2.6 : -w + 1, y = side ? hip - 3 : hip - 2.6;
+  if (hold === 'knit') o.push(C(STEEL, x - 2.6, y - 4, 0.6, x + 2, y + 1, 0.6), C(STEEL, x + 2.6, y - 4, 0.6, x - 1.6, y + 1, 0.6), P(COATS.pink, [[x - 2.4, y], [x + 2.4, y], [x + 2.8, y + 6], [x - 2, y + 6]], 0.6, { tex: (a, b) => ((Math.floor(a) + Math.floor(b)) % 2 ? 0.14 : -0.14) }));
+  if (hold === 'mic') o.push(C(COATS.black, x, y + 1, 0.9, x, y - 3, 0.9), E(STEEL, x, y - 4.6, 1.8, 1.8));
+  if (hold === 'book') o.push(P(PAPER, [[x - 2, y - 5], [x + 3.6, y - 5], [x + 3.6, y + 1], [x - 2, y + 1]], 0.7), P(COATS.plum, [[x - 2.8, y - 5.4], [x + 2.4, y - 5.4], [x + 2.4, y + 1.2], [x - 2.8, y + 1.2]], 0.55));
+  if (hold === 'cue') o.push(C(WOOD, x - 0.6, -2, 1, x - 0.6, hy - 6, 0.7, { up: 0.12 }), C(PAPER, x - 0.6, hy - 6, 0.7, x - 0.6, hy - 7, 0.7));
+  if (hold === 'dart') o.push(C(STEEL, x, y - 1, 0.7, x - 3.6, y - 2, 0.5), P(COATS[L.flight] || COATS.red, [[x + 0.4, y - 1], [x + 3, y - 3], [x + 3, y + 0.6]], 0.7));
+  o.push(E(sk, x, y + 0.6, 1.5, 1.4, { up: 0.05 }));
+}
 const cache = new Map();
 
 // look: { coat, skin, hair, hs, hood, hat, hatk, pack, beard, mus, glasses, apron, build, tall, poncho, hold }
@@ -134,6 +154,7 @@ function draw(L, dir, f) {
     head(o, dot, { L, sk, hr, hs, hatk, hc, hy, cover, hood, coat, dir: back ? 'back' : 'front' });
   }
 
+  if (L.wear || L.pomp || L.goggles || hs === 'braid' || hold) dress(o, dot, L, { w, sh, hip, hy, side, back, sk, hr, coat, tee, hold });
   const W = 40, H = 48, ox = W / 2, oy = H - 3, right = dir === 'right';
   if (right) for (const p of o) { p.x = -p.x; if (p.x2 !== undefined) p.x2 = -p.x2; if (p.a) p.a = -p.a; if (p.pts) p.pts = p.pts.map(([x, y]) => [-x, y]); if (p.tex) { const g = p.tex; p.tex = (x, y, u, v) => g(-x, y, u, v); } }
   const pix = paint(o, { w: W, h: H, ox, oy });
@@ -287,6 +308,9 @@ export const PICK = {
   hatk: ['none', 'beanie', 'cap', 'bucket', 'cowboy', 'band', 'visor', 'cone'],
 };
 export const CAST = {
+  boone: { coat: 'flannel', tee: 'cream', skin: 4, hair: 'rust', hs: 'shag', hatk: 'cap', hat: 'yellow', mus: 1, build: 'broad', tall: 1, legs: 'jeans', face: { fw: 1.2, jw: 1.8, jl: 0.8, nose: 'broad', red: 1, eye: 'wide', iris: 'blue', brow: 2.4, freck: 1, sun: 1, teeth: 'miss', ear: 1 } },
+  sable: { coat: 'black', tee: 'cream', skin: 0, hair: 'black', hs: 'bun', glasses: 2, build: 'slim', tall: 1, legs: 'black', face: { fw: -1.2, jw: -1, jl: 1.4, nose: 'point', eye: 'heavy', iris: 'gray', brow: 1.2, lip: [150, 40, 60], hoop: 1, lash: 1 } },
+  otis: { coat: 'olive', tee: 'red', skin: 3, hair: 'white', hs: 'short', beard: 1, hatk: 'beanie', hat: 'teal', legs: 'khaki', build: 'slim', hold: 'coffee', face: { fw: 0, jw: -0.2, jl: 1, nose: 'hook', eye: 'calm', iris: 'dark', brow: 2.6, age: 3, bags: 2, ear: 1, teeth: 'gap' } },
   lon: { coat: 'robe', skin: 0, hair: 'grey', hs: 'thin', hatk: 'cowboy', hat: 'cream', mus: 1, build: 'broad', hold: 'coffee' },
   randy: { coat: 'olive', tee: 'olive', skin: 2, hair: 'brown', hs: 'short', hatk: 'cap', hat: 'olive', legs: 'khaki', beard: 2, hold: 'clipboard', mood: 'tired' },
   bev: { coat: 'pink', tee: 'yellow', skin: 4, hair: 'white', hs: 'curls', hatk: 'visor', hat: 'teal', glasses: 2, build: 'slim', legs: 'khaki', shoes: 'sneak', hold: 'slingshot' },

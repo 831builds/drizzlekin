@@ -4,6 +4,7 @@ import { Pix, hash, noise, dither, clamp, mix, hex, makeCanvas } from './pix.js'
 import { G, tex, BW, BH } from './ground.js';
 import { FIELDS } from './data.js';
 import * as F from './stuff.js';
+import { LOOKS3 } from './fieldart3.js';
 const { S, at: pick, box, slab, cube, disc, poly, grad, tiny, brickAt } = F;
 const SUN = [255, 240, 186], DUSK = [30, 22, 70], WHITE = hex('#fffaf0'), INK = hex('#1a1420');
 const PLAIN = { g: 'grass', d: 'dirt', f: 'floor', a: 'road', w: 'water', p: 'plank' };
@@ -51,6 +52,7 @@ function topColor(kind, look, h, i, j, x, y) { // i, j inside the square; x, y t
 }
 const SPILL = { kitchen: S.purple, street: S.orange, alley: S.ooze };
 export function tileArt(t, x, y, faceH, look) {
+  if (LOOKS3[look]) return LOOKS3[look].tile(t, x, y, faceH, look);
   const kind = under(t, x, y, look), p = new Pix(BW, BH + faceH), h = t.h, hiN = cell(look, x, y - 1)?.h > h, hiW = cell(look, x - 1, y)?.h > h;
   const land = [[0, -1], [-1, 0], [1, 0], [0, 1]].map(([a, b]) => { const c = cell(look, x + a, y + b); return !!c && c.g !== 'w' && !(c.g === 'r' && under({ g: 'rock', h: c.h }, x + a, y + b, look) === 'water'); });
   for (let j = 0; j < BH; j++) for (let i = 0; i < BW; i++) {
@@ -112,6 +114,7 @@ const wetBlock = () => memo('wblock', () => { const b = F.block(), p = new Pix(3
 const smallTree = s => memo('ltree' + s, () => { const t = F.tree(s), k = 0.8, w = Math.round(t.w * k), h = Math.round(t.h * k), c = makeCanvas(w, h), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(t.img, 0, 0, w, h); return { img: c, w, h, ax: Math.round(t.ax * k), ay: Math.round(t.ay * k) }; });
 
 export function decor(t, x, y, look) {
+  if (LOOKS3[look]) return LOOKS3[look].decor(t, x, y, look);
   const s = x * 3 + y * 5, o = (sp, dx, dy, z, fade) => ({ s: sp, dx, dy, z, ...(fade ? { fade } : {}) });
   if (t.g === 'brush') {
     if (look === 'kitchen') return [o(boxesBack(s % 6), 13, 13, 13), o(boxesFront(s % 2), 16, 24, 22)];
@@ -168,6 +171,7 @@ function paintBack(look, W, H, bx, by, bw, bh) {
   return c;
 }
 export function backdrop(g, look, W, viewH, bx, by, bw, bh, time = 0) {
+  if (LOOKS3[look]) return LOOKS3[look].backdrop(g, look, W, viewH, bx, by, bw, bh, time);
   const k = [look, W, viewH, bx, by, bw, bh].join(); if (!backs.has(k)) { if (backs.size > 6) backs.clear(); backs.set(k, paintBack(look, W, viewH, bx, by, bw, bh)); }
   g.drawImage(backs.get(k), 0, 0);
   const top = by + 4; // one small thing that moves
