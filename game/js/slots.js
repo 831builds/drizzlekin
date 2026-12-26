@@ -1,5 +1,5 @@
 // Three save slots. Each one is its own game: a solo one, or one room with one friend in it. Nothing crosses between them.
-import { read, clear } from './save.js';
+import { read, write, clear, readPoints, writePoints } from './save.js';
 export const isSolo = id => /^solo/.test(id || '');
 export class Slots {
   constructor(store, box) { // store: small things kept on this phone. box: where the saves are
@@ -15,6 +15,17 @@ export class Slots {
   // what the connection needs to know: the private way back into a room, and where to keep it
   room(code) { const q = this.L[this.at(code)]; return q ? { code, slot: q.seat, key: q.key } : null; }
   sat(r, i = this.want >= 0 && !this.L[this.want] ? this.want : this.free) { const k = this.at(r.code); if (k >= 0) Object.assign(this.L[k], { seat: r.slot, key: r.key }); else if (i >= 0 && !this.L[i]) this.L[i] = { id: r.code, seat: r.slot, key: r.key }; else return false; this.keep(); return true; }
+  // A game with a stranger that goes on alone: the same slot, a new name for the save, and nothing lost. The old copy goes last.
+  toSolo(code) {
+    const i = this.at(code), save = read(code, this.box);
+    if (i < 0 || !save?.state) return null;
+    const before = this.L[i], id = this.solo(i);
+    if (!write({ ...save.state, slot: id }, this.box) || !read(id, this.box)) { this.L[i] = before; this.keep(); return null; }
+    writePoints(id, readPoints(code, this.box), this.box);
+    clear(code, this.box);
+    return id;
+  }
+  mark(code, more) { const q = this.L[this.at(code)]; if (q) { Object.assign(q, more); this.keep(); } } // pub: with a stranger. von: my voice is on. muted: theirs is off
   mate(code, name) { const q = this.L[this.at(code)]; if (q && name && q.mate !== name) { q.mate = name; this.keep(); } }
   clear(i) { const q = this.L[i]; if (!q) return; clear(q.id, this.box); if (this.store.get('room')?.code === q.id) this.store.set('room', null); this.L[i] = null; this.keep(); }
   info(i) { const q = this.L[i]; if (!q) return null; const d = read(q.id, this.box), S = d?.state; return { ...q, solo: isSolo(q.id), S, at: d?.at }; }

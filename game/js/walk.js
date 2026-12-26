@@ -1,4 +1,5 @@
 // Walking around: the camera, you, your crew, your friend, townspeople, wild monsters and the light.
+import { waitingSign } from './strangers.js';
 import { text, textW, slab, sfx, music, clamp, hash, CREAM, INK, GOLD, bar, hpCol, PAPER, DIM, wrap } from './app.js';
 import { noise } from './pix.js';
 import { T, fillWater } from './ground.js';
@@ -164,6 +165,7 @@ export class Walk {
     const m = S.team[0]; let y = a.safeT + 6; if (m) { const f = m.hp / statsOf(m).hp; if (f < 1) { g.globalAlpha = 0.86; slab(g, 5, y, 46, 8, INK, 2); g.globalAlpha = 1; bar(g, 8, y + 3, 40, 2, f, hpCol(f)); y += 11; } } // only when it's hurt
     { const w = textW('$' + S.money) + 10; g.globalAlpha = 0.86; slab(g, 5, y, w, 15, INK, 2); g.globalAlpha = 1; text(g, '$' + S.money, 10, y + 4, '#a8ec8c'); y += 18; }
     if (T2 && a.tale.room) { T2.chip(g, 5, y); y += 18; const f = this.mateFight(); if (f) a.button('joinf', 5, y, 72, 24, { label: 'Join fight', color: 'gold' }, () => a.tale.enter(f, true)); }
+    if (T2?.waiting) waitingSign(a, g);
     poleHud(g, a); lightsHud(g, a); bridgeHud(g, a);
     if (T2?.lead?.wait) { const s = `Bringing ${T2.name} over...`, w = textW(s) + 20; slab(g, (W0 - w) / 2, y0 - 40, w, 20, INK); text(g, s, W0 / 2, y0 - 34, CREAM, { align: 0.5 }); }
     if (!S.flags.moved) { text(g, 'Drag to walk', 56, y0 + a.panelH - a.safeB - 13, DIM, { align: 0.5 }); this.o0 ||= [S.x, S.y]; if (Math.hypot(S.x - this.o0[0], S.y - this.o0[1]) > 40) S.flags.moved = 1; }

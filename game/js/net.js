@@ -72,7 +72,7 @@ export class Net {
     const old = this.store.room(code); this.key = key || (old?.code === code && old.slot === slot && old.key) || rand(12); this.store.sat({ code, slot, key: this.key }); // the private way back in, for this phone only
     await this.fb.set(this.r(`keys/${code}/${slot}`), this.key); this.track = new Track(); this.seen = null; this.state = 'none'; this.mate = null; this.emoSeen = null; const o = this.other, F = this.fb;
     const w = (p, f) => this.offs.push(F.onValue(this.room(p), s => f(s.val()), () => this.say('kicked')));
-    w('seat', v => { const had = this.full; this.full = !!v?.[o]; if (v?.[slot] !== this.uid) return this.say('kicked'); if (this.full && !had) this.say('mate', 'seated'); });
+    w('seat', v => { const had = this.full; this.seats = v; this.full = !!v?.[o]; if (v?.[slot] !== this.uid) return this.say('kicked'); if (this.full && !had) this.say('mate', 'seated'); });
     w('me/' + o, v => { try { this.mate = v && JSON.parse(v); } catch { this.mate = null; } this.say('mate', 'info'); });
     w('on/' + o, v => { if (v === null) return; this.gone = v === 0; this.seen = this.now() - (this.seen === null ? Math.max(0, (this.serverNow() - v) / 1000) : 0); this.check(); });
     w('at/' + o, v => { const p = v && unpack(v); if (p) { this.track.push(p, this.now()); this.say('move', p); } });
@@ -83,7 +83,9 @@ export class Net {
     w('ask/' + o, v => { let q = null; try { q = JSON.parse(v); } catch { /* none */ } if (q && q.id !== this.askSeen) { this.askSeen = q.id; if (this.serverNow() - q.t < 30000) this.say('ask', q); } }); w('ans/' + o, v => { const [id, y] = String(v || '').split(','); if (id && id === this.asked) { this.asked = null; this.say('answer', id, y === '1'); } });
     if (this.online) await this.arrive(); return { code, slot };
   }
-  leave() { this.offs.forEach(f => f()); this.offs = []; if (this.code) { try { this.fb.set(this.room('on/' + this.slot), 0).catch(() => {}); } catch { /* gone */ } } this.code = this.slot = null; this.story = {}; this.era = { n: 0, tag: '', point: '' }; this.storyIn = false; this.told = null; this.full = false; this.wild = {}; this.votes = {}; this.mate = null; this.asked = null; this.sentPos = null; this.state = 'none'; this.track = null; }
+  // Marks a room as one that strangers may join. From then on the database lets a second player in only from the list (open.js).
+  async goPublic() { await this.fb.set(this.room('pub'), true); }
+  leave() { this.offs.forEach(f => f()); this.offs = []; if (this.code) { try { this.fb.set(this.room('on/' + this.slot), 0).catch(() => {}); } catch { /* gone */ } } this.code = this.slot = null; this.story = {}; this.era = { n: 0, tag: '', point: '' }; this.storyIn = false; this.told = null; this.full = false; this.wild = {}; this.votes = {}; this.mate = null; this.asked = null; this.seats = null; this.sentPos = null; this.state = 'none'; this.track = null; }
   async arrive() { // also after every lost connection
     const F = this.fb, on = this.room('on/' + this.slot);
     try { await F.onDisconnect(on).set(0); this.beatOut = null; this.nextBeat = 0; this.dirty = true; if (this.info) await F.set(this.room('me/' + this.slot), JSON.stringify(this.info)); this.tick(); } catch { /* the next connection tries again */ }

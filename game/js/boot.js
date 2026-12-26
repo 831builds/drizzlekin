@@ -22,6 +22,19 @@ env.ask = o => {
   document.body.appendChild(d); i.focus(); i.select();
 };
 env.share = async url => { try { if (touch && navigator.share) { await navigator.share({ title: document.title, url }); return 'shared'; } } catch (e) { if (e?.name === 'AbortError') return 'shared'; } try { await navigator.clipboard.writeText(url); return 'copied'; } catch { return 'no'; } };
+// When a page isn't allowed to copy, like inside a frame on another site, the link goes in a box you can copy from by hand.
+env.showLink = url => {
+  document.querySelector('.ask')?.remove();
+  const form = document.createElement('form');
+  form.className = 'ask';
+  form.innerHTML = '<label>Your private link</label><textarea readonly rows="3" aria-label="Your private link"></textarea><small>Hold it to copy, then send it to your friend only.</small><div><button type="submit">Done</button></div>';
+  const field = form.querySelector('textarea'), pick = () => { field.focus(); field.select(); field.setSelectionRange(0, url.length); };
+  field.value = url;
+  field.onclick = pick;
+  form.onsubmit = e => { e.preventDefault(); field.blur(); form.remove(); size(); };
+  document.body.appendChild(form);
+  pick();
+};
 env.reload = () => location.reload();
 const app = new App(cv, env);
 const link = { get: () => location.hash, set: h => { try { history.replaceState(history.state, '', ios && !standalone ? '#k=' + h : location.pathname + (location.hash === '#check' ? '#check' : '')); } catch { /* fine */ } } }; // on iPhone the address keeps the way back in, so a Home Screen icon finds the seat

@@ -3,26 +3,43 @@ import { text, textW, slab, box, sfx, clamp, CREAM, INK, GOLD, DIM, PAPER, wrap 
 import { Net, readLink, newRoom, roomOf, settle } from './net.js';
 import { person } from './people.js';
 import { wrapUp } from './save.js';
+import { OpenGames } from './open.js';
+import { cleanMate, ASKS, WORDS } from './strangers.js';
 export const cleanName = t => String(t || '').replace(/[^A-Za-z0-9 .'-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
 export const BUILD = 10; // goes up with every release. Both phones have to be on the same one to play together
 const ME = 'me', IT = 'mate';
 
 export class Together {
   constructor(app, o = {}) { // o: { connect: async () => ({ fb, cfg, emu? }) | null, store, link: { get, set }, share }
-    this.app = app; this.o = o; this.phase = 'off'; this.note = ''; this.back = null; this.lead = null; this.watch = null; this.stepT = 0; app.together = this;
+    this.app = app; this.o = o; this.phase = 'off'; this.note = ''; this.back = null; this.lead = null; this.watch = null; this.stepT = 0; app.together = this; this.open = new OpenGames(this);
     app.emotes.send = (ch, i) => this.net?.emote(i);
   }
   get me() { const S = this.app.state; return S && this.net?.code && S.slot === this.net.code ? S : null; } // my side of the shared game, or nothing while I play alone
   get here() { return this.phase === 'in' && this.net.state === 'here' && !!this.p && this.p.a !== 'lobby'; } // on, and past the front page
   get area() { return (this.p?.a || '').replace(/[!?]$/, ''); }
   get mode() { return /[!?]$/.exec(this.p?.a || '')?.[0] || ''; }
+  // --- with a stranger (open.js has the list, strangers.js the screens) ---
+  get entry() { const q = this.o.slots; return this.phase === 'in' && q ? q.L[q.at(this.net.code)] || {} : {}; }
+  get pub() { return !!this.entry.pub; }
+  get waiting() { return this.pub && !this.net.full && !!this.me && this.app.name !== 'start' && !Object.keys(this.net.story).length; } // the game is open and nobody has come yet
+  get voiceOn() { return !!this.entry.von; }
+  get theirVoice() { return !!this.net?.mate?.von; }
+  get voiceOK() { return !this.pub || (this.voiceOn && this.theirVoice && !this.muted); }
+  get muted() { return !!this.entry.muted; }
+  setVoice(on) { this.o.slots.mark(this.net.code, { von: on ? 1 : 0, ...(on ? { muted: 0 } : {}) }); if (!on) { this.app.voice?.release(); this.app.voice?.drop(); } this.hello(); }
+  setMuted(on) { this.o.slots.mark(this.net.code, { muted: on ? 1 : 0 }); if (on) { this.app.voice?.drop(); this.app.emotes.on.delete(IT); } }
+  async host(i) { this.o.slots.want = i; if (!await this.make()) return false; try { await this.net.goPublic(); } catch (e) { this.o.slots.clear(i); this.leave(); this.fail(e); return false; } this.o.slots.mark(this.net.code, { pub: 1 }); this.hello(); return true; }
+  async joinOpen(i, game) { this.o.slots.want = i; const ok = await this.sit(game.code); if (!ok) { if (this.why === 'full') this.note = WORDS.gone; return false; } this.o.slots.mark(game.code, { pub: 1 }); this.hello(); return true; }
+  bye() { this.left = 1; const w = this.me; return this.net.fb.set(this.net.room('me/' + this.net.slot), JSON.stringify({ name: w?.name || '', v: BUILD, bye: 1 })).catch(() => {}); } // the last thing the other phone hears from this one
+  rest() { try { this.net?.fb.goOffline(this.net.db); } catch { /* never mind */ } } // the free server only has room for so many at once, and playing alone doesn't need it
+  wake() { try { this.net?.fb.goOnline(this.net.db); } catch { /* never mind */ } }
   settle(q, v) { return settle(q, v); }
   get name() { return this.net?.mate?.name || 'Your friend'; }
   async start() { // finds the settings, signs in as a guest, and sits down again if this phone already has a seat
-    if (['load', 'ready', 'in'].includes(this.phase)) return; this.phase = 'load'; this.note = 'Connecting...';
+    this.wake(); if (['load', 'ready', 'in'].includes(this.phase)) return; this.phase = 'load'; this.note = 'Connecting...';
     try {
       const c = await this.o.connect(); if (!c) { this.phase = 'none'; this.note = 'Playing together isn\'t set up yet.'; return; }
-      this.net = new Net(c.fb, { store: this.o.slots }); this.hook(); await this.net.start(c.cfg, c.emu); this.phase = 'ready'; this.note = '';
+      this.net = new Net(c.fb, { store: this.o.slots }); this.hook(); await this.net.start(c.cfg, c.emu); this.phase = 'ready'; this.note = ''; this.open.probe();
 this.o.ready?.(readLink(this.o.link?.get()));
     } catch (e) { this.fail(e); }
   }
@@ -32,24 +49,25 @@ this.o.ready?.(readLink(this.o.link?.get()));
   }
   async sit(code, mine) { if (this.phase === 'in' && this.net.code === code) return true; this.leave(); this.phase = 'load'; this.note = 'Joining...'; try { await this.net.open(code, mine); this.phase = 'in'; this.note = ''; this.o.link?.set?.(`${code}-${this.net.slot}-${this.net.key}`); this.hello(); return true; } catch (e) { this.fail(e); return false; } }
   leave() { // back to the front page with nobody in it, before another game is opened
-    clearTimeout(this.saveLater); if (this.net?.code) this.net.leave(); if (this.phase === 'in') this.phase = 'ready'; Object.assign(this, { back: null, lead: null, watch: null, pending: null, p: null, asked: null, joined: null, was: null, later: null, savedT: 0, note: '', warned: 0 });
+    clearTimeout(this.saveLater); this.open.takeOff(); this.left = 0; if (this.net?.code) { if (this.pub) this.o.link?.set?.(''); } if (this.net?.code) this.net.leave(); if (this.phase === 'in') this.phase = 'ready'; Object.assign(this, { back: null, lead: null, watch: null, pending: null, p: null, asked: null, joined: null, was: null, later: null, savedT: 0, note: '', warned: 0 });
   }
   make() { return this.sit(newRoom()); }
   async code(t) { const id = await roomOf(t); if (!id) return this.fail(new Error('short')); return this.sit(id); }
-  hello() { const w = this.o.who?.() || this.me; if (w && this.phase === 'in') this.net.hello({ name: w.name || '', coat: w.coat || 'yellow', bg: w.bg || 'fish', look: w.look || {}, kin: this.kin = w.team ? (w.team.find(m => m.hp > 0) || w.team[0])?.kind || '' : '', vo: this.app.voice?.sid || '', ...(w.sw ? { sw: w.sw } : {}), v: BUILD }); }
+  hello() { const w = this.o.who?.() || this.me; if (w && !this.left && this.phase === 'in') this.net.hello({ name: w.name || '', coat: w.coat || 'yellow', bg: w.bg || 'fish', look: w.look || {}, kin: this.kin = w.team ? (w.team.find(m => m.hp > 0) || w.team[0])?.kind || '' : '', vo: this.app.voice?.sid || '', ...(this.pub ? { von: this.voiceOn ? 1 : 0 } : {}), ...(w.sw ? { sw: w.sw } : {}), v: BUILD }); }
   hook() {
     const n = this.net, a = this.app;
     n.on.wild = w => { const a2 = this.app; if (!this.me || a2.name === 'start') return; for (const k in w) if (k.startsWith('s_') && w[k].by !== n.slot && w[k].f !== this.joined && n.serverNow() - w[k].t < 60000 && !a2.tale.done(k.slice(2)) && !a2.tale.isOpen(k.slice(2))) { this.joined = w[k].f; this.pending = { id: w[k].f, key: k, t: a2.time }; } };
-    n.on.mate = s => { if (s === 'info' && this.me) a.voice?.hear(n.mate?.vo || ''); if (s === 'info') this.o.slots?.mate(n.code, n.mate?.name); if (s === 'info' && n.mate && this.me && a.name !== 'start') { const v = n.mate.v || 0; if (v > BUILD && !this.warned) { this.warned = 1; this.o.old?.(); } else if (v < BUILD) a.tell(`${this.name} needs to reload the page`, 5); } if (s === 'here' && this.was !== 'here') { if (this.me && a.name !== 'start') { a.tell(`${this.name} is here`); sfx('alert'); } } else if (s === 'away' && this.was === 'here') { if (a.name !== 'start') a.tell(`${this.name} went away`); if (this.watch) this.goBack('The talk broke off. Back to where you were.'); if (this.lead?.wait) this.drop(); } if (s === 'here' || s === 'away') this.was = s; };
-    n.on.emote = i => a.emotes.show(IT, a.emotes.list[i]);
+    n.on.mate = s => { if (s === 'info') { const had = n.mate?.bye ? 1 : this.hadVoice; n.mate = cleanMate(n.mate, this.pub); if (this.pub && this.me && n.mate?.von && !had && !this.voiceOn) a.tell(WORDS.asksVoice(this.name), 5); this.hadVoice = !!n.mate?.von; } if (s === 'info' && this.me) a.voice?.hear(this.voiceOK ? n.mate?.vo || '' : ''); if (s === 'info') this.o.slots?.mate(n.code, n.mate?.name); if (s === 'info' && n.mate && this.me && a.name !== 'start') { const v = n.mate.v || 0; if (v > BUILD && !this.warned) { this.warned = 1; this.o.old?.(); } else if (v < BUILD) a.tell(`${this.name} needs to reload the page`, 5); } if (s === 'here' && this.was !== 'here') { if (this.me && a.name !== 'start') { a.tell(`${this.name} is here`); sfx('alert'); } } else if (s === 'away' && this.was === 'here') { if (a.name !== 'start') a.tell(`${this.name} went away`); if (this.watch) this.goBack('The talk broke off. Back to where you were.'); if (this.lead?.wait) this.drop(); } if (s === 'here' || s === 'away') this.was = s; };
+    n.on.emote = i => this.muted || a.emotes.show(IT, a.emotes.list[i]);
     n.on.kicked = () => { if (this.phase !== 'in') return; const live = this.me && a.name !== 'start'; if (live) a.store(); this.leave(); this.note = 'That game is open in another window.'; if (live) { a.talk = a.over = null; a.go('start', null, 'dark'); } };
     n.on.talk = v => this.follow(v); n.on.ack = id => { if (this.lead?.wait && String(id).split('~')[0] === this.lead.id) this.lead.go(); };
     n.on.ask = q => this.invited(q); n.on.answer = (id, y) => { const f = this.asked; if (f?.id === id) { this.asked = null; f.then(y); } };
     n.on.era = () => this.o.era?.();
-    n.on.story = (k, v) => { if (v.by !== n.slot && this.me && v.v && this.me.recap?.[k] === undefined) { (this.me.recap ||= {})[k] = 1; if (n.serverNow() - v.at < 60000) a.tell(`${this.name}: ${v.v}`, 4); } this.o.story?.(k, v); };
+    n.on.story = (k, v) => { if (v.by !== n.slot && this.me && v.v && (!this.pub || a.tale.recap(k)) && this.me.recap?.[k] === undefined) { (this.me.recap ||= {})[k] = 1; if (n.serverNow() - v.at < 60000) a.tell(`${this.name}: ${this.pub ? a.tale.recap(k) : v.v}`, 4); } this.o.story?.(k, v); };
   }
   // --- every frame ---
   tick(dt) {
+    if (this.phase === 'in' && this.net) this.open.tick();
     if (this.phase !== 'in' || !this.net) return; const S = this.me; this.net.stat && (this.t = (this.t || 0) + dt);
     const on = S && this.app.name !== 'start' && this.app.name !== 'title', f = this.app.scenes.field; this.net.tick(on ? { x: S.x, y: S.y, d: S.dir, w: this.app.name === 'field' && f?.step > 0 && !this.app.modal() ? 1 : 0, a: S.area + (this.app.name === 'fight' ? '!' : this.watch ? '?' : '') } : { x: 0, y: 0, d: 'down', w: 0, a: 'lobby' });
     if (on && this.app.name === 'field') { const k = (S.team.find(m => m.hp > 0) || S.team[0])?.kind || ''; if (k !== this.kin) this.hello(); } this.p = this.net.partner(); this.fightT = this.mode === '!' ? (this.fightT || 0) + dt : 0; if (this.lead?.wait && this.mode === '!') this.drop(); if (this.watch && (!this.net.talk || (!this.watch.ready && !this.app.fade))) { this.lost = (this.lost || 0) + dt; if (this.lost > 2) this.goBack(); } else this.lost = 0; /* nobody is telling it any more */ if (S && !this.lead && this.net.talk?.by === this.net.slot) { this.stale = (this.stale || 0) + dt; if (this.stale > 2) { this.stale = -8; this.net.endTalk(); } } else this.stale = 0; /* a talk of mine that a reload cut short */ if (this.p?.w) this.stepT += dt * 7.2; else this.stepT = 0;
@@ -63,7 +81,7 @@ this.o.ready?.(readLink(this.o.link?.get()));
     g.globalAlpha = clamp((far - 60) / 160, 0.35, 0.75); g.fillStyle = INK; const tri = (r, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(X + Math.cos(an) * r, Y + Math.sin(an) * r); g.lineTo(X + Math.cos(an + 2.5) * r, Y + Math.sin(an + 2.5) * r); g.lineTo(X + Math.cos(an - 2.5) * r, Y + Math.sin(an - 2.5) * r); g.fill(); }; tri(10, INK); tri(7.5, GOLD); g.globalAlpha = 1;
   }
   chip(g, x, y) { // who is on, top left
-    const s = this.phase !== 'in' ? 'Alone' : !this.net.online ? 'Reconnecting' : this.here ? this.name + (this.area !== this.me?.area ? { flat: ' is home', block: ' is on the block', strip: ' is on Blister St', bar: ' is at the bar', cellar: ' is in the cellar', landing: ' is by the river', boathouse: ' is in the boathouse', isle: ' is on the island' }[this.area] || '' : this.mode === '!' ? ' is fighting' : '') : this.net.state === 'away' ? this.name + ' is away' : this.net.full ? 'Friend is away' : 'Waiting for a friend', c = this.phase !== 'in' ? '#9fb4bc' : !this.net.online ? '#ee5a48' : this.here ? '#74cc5c' : '#f4c040', w = textW(s) + 19;
+    const s = this.phase !== 'in' ? 'Alone' : !this.net.online ? 'Reconnecting' : this.here ? this.name + (this.area !== this.me?.area ? { flat: ' is home', block: ' is on the block', strip: ' is on Blister St', bar: ' is at the bar', cellar: ' is in the cellar', landing: ' is by the river', boathouse: ' is in the boathouse', isle: ' is on the island' }[this.area] || '' : this.mode === '!' ? ' is fighting' : '') : this.net.state === 'away' ? this.name + ' is away' : this.net.full ? (this.pub ? 'They\'re away' : 'Friend is away') : this.pub ? 'Open to anyone' : 'Waiting for a friend', c = this.phase !== 'in' ? '#9fb4bc' : !this.net.online ? '#ee5a48' : this.here ? '#74cc5c' : '#f4c040', w = textW(s) + 19;
     g.globalAlpha = 0.86; slab(g, x, y, w, 15, INK, 2); g.globalAlpha = 1; g.fillStyle = c; g.fillRect(x + 5, y + 5, 5, 5); text(g, s, x + 14, y + 4, CREAM); return w;
   }
   // --- fast travel ---
@@ -119,7 +137,7 @@ this.o.ready?.(readLink(this.o.link?.get()));
       { t: 'You\'d both go. Where you are now is kept, so you can undo it.', pick: [['Go back together', () => this.net.answer(q.id, true)], ['Stay here', () => this.net.answer(q.id, false)]] },
     ]);
   }
-  invited(q) { const a = this.app; if (q.kind === 'back') return this.askedBack(q); if (!this.me || a.over || a.fade || a.talk || a.name !== 'field') { this.net.answer(q.id, false); return; } sfx('alert'); a.say('', [{ t: `${this.name} ${q.what}. Want to join?`, pick: [['I\'m in', () => { this.net.answer(q.id, true); if (q.kind === 'trade') this.o.trade?.(); else this.go(this.o.free); }], ['Not now', () => this.net.answer(q.id, false)]] }]); }
+  invited(q) { const a = this.app; if (this.pub) q = { ...q, what: ASKS[q.kind] || 'wants your help' }; if (q.kind === 'back') return this.askedBack(q); if (!this.me || a.over || a.fade || a.talk || a.name !== 'field') { this.net.answer(q.id, false); return; } sfx('alert'); a.say('', [{ t: `${this.name} ${q.what}. Want to join?`, pick: [['I\'m in', () => { this.net.answer(q.id, true); if (q.kind === 'trade') this.o.trade?.(); else this.go(this.o.free); }], ['Not now', () => this.net.answer(q.id, false)]] }]); }
 }
 // Which save is further on. After going back you've played less, but it's still the newer game.
 const newer = (a, b) => (a.era || 0) !== (b.era || 0) ? (a.era || 0) > (b.era || 0) : (a.time || 0) > (b.time || 0);

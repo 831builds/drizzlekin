@@ -19,6 +19,7 @@ import * as W2 from './words2.js';
 import { openBreaker, openSong, openDarts, openSing } from './puzzles.js';
 import { openLeads } from './journal.js';
 import { openTalkLesson } from './talklesson.js';
+import { afterBye, playOnAlone, WORDS as STRANGER } from './strangers.js';
 import * as W3 from './words3.js';
 import { canGrow } from './grow.js';
 import { River, FIGHTS3, ASKS3 } from './river.js';
@@ -78,6 +79,8 @@ export class Tale {
   wants(id) { // who has something for you
     const d = k => this.done(k), t = this.S.tips; if (!d('tab')) return false; if (this.river.wants(id)) return true; const q = { deb: () => !d('l_deb'), sable: () => d('l_deb') && !d('l_sable'), boone: () => !d('booned'), pilar: () => !d('lights') && !t.pilar, odette: () => !d('c_odette') && (d('glove') || !t.odette), imani: () => !d('c_imani') && (d('bookmark') || !t.imani), wren: () => !d('c_wren'), ron: () => !d('quarter') || !d('l_ron'), hollis: () => d('clip') && !d('sing'), marge: () => d('sing') && !d('last') || d('last') && !d('l_marge'), jukebox: () => d('breaker') && !d('juke') && (!d('song') || d('quarter') && this.wins() > 1), breaker: () => d('cellar') && d('lights') && !d('breaker') }[id]; return !!q?.(); }
 
+  recap(k) { return W.RECAP[k]; }
+
   // --- steps ---
   async step(k, note = W.RECAP[k]) {
     if (this.done(k)) return false; if (!this.room) { this.apply(k, { mine: true }); return true; }
@@ -103,9 +106,10 @@ export class Tale {
   seen(id) { if (this.S) this.S.tips[id === 'alley' ? 'wired' : id] = 1; } // watched it on the other one's phone
   // --- what happens where, looked at while walking ---
   // How to talk to each other: once per phone, the first quiet moment with both of you here
-  lessonDue(G) { const a = this.app; return this.full && this.T.here && !a.set.talk && this.done('wake') && G.t > 4 && !a.toast && !G.fishing && this.T.mode !== '!' && !!a.voice?.ready; }
+  lessonDue(G) { const a = this.app; return this.full && this.T.here && !a.set.talk && this.done('wake') && G.t > 4 && !a.toast && !G.fishing && this.T.mode !== '!' && !!a.voice?.ready && this.T.voiceOK; }
   events(G) {
     if (this.busy || this.T?.lead || this.T?.watch || (this.stepping && this.app.time - this.stepping < 20)) return; const S = this.S, a = this.app, d = k => this.done(k), Z = AREAS[S.area].zones, inZ = z => z && S.x > z[0] && S.x < z[0] + z[2] && S.y > z[1] && S.y < z[1] + z[3];
+    if (this.T?.pub) { if (this.T.net.mate?.bye) return afterBye(a); if (this.T.waiting) return; if (this.T.here && !S.tips.stranger) { S.tips.stranger = 1; a.tell(STRANGER.hint, 6); } }
     if (this.card) { const n = this.card; this.card = false; return openCard(a, n); }
     if (d('keys') && !S.tips.book && G.t > 3 && !a.toast) { S.tips.book = 1; a.tell('Stuck? The book up top is your journal. It has hints.', 5); }
     if (this.lessonDue(G)) return openTalkLesson(a);
@@ -129,7 +133,7 @@ export class Tale {
     } else if (S.area === 'block') this.backed = 0;
   }
   nag(t) { const a = this.app; if (a.time - (this.nagT || -9) < 5) return; this.nagT = a.time; a.tell(t, 3); }
-  needBoth() { if (!this.alone) return false; const a = this.app; if (a.time - (this.bothT || -99) > 25) { this.bothT = a.time; this.say(W.NOSOLO(this.T.name)); } return true; }
+  needBoth() { if (!this.alone) return false; const a = this.app; if (a.time - (this.bothT || -99) > 25) { this.bothT = a.time; if (this.T.pub) this.say([{ t: STRANGER.absent(this.T.name), pick: [['Wait for them', null], ['Play on alone', () => playOnAlone(a, STRANGER.left(this.T.name))]] }]); else this.say(W.NOSOLO(this.T.name)); } return true; }
   big(id, then) { if (this.app.name !== 'field' || this.needBoth() || (this.full && this.T.fighting())) return; this.app.scene.stick = null; if (this.full) this.T.tell(id, async () => { if (id === 'wake') await this.step('wake'); if (id === 'rent') await this.step('rent'); then?.(); }); else this.app.say('', this.scene(id), () => { if (id === 'wake' || id === 'rent') this.step(id); then?.(); }); }
   ready(id, text, boss) { // asks before a big fight, and asks the other one too
     if (this.needBoth() || (this.full && this.T.fighting())) return; const a = this.app; a.scene.stick = null; this.backed = 1;

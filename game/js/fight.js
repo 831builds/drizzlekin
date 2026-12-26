@@ -334,7 +334,7 @@ export class Fight {
     const a = this.app, s = this.F.s, T = a.together, w = B.waitingFor(s), it = this.mate; if (s.over || this.left) return;
     if (this.gate) return text(g, `${this.mateName} is getting in...`, a.W / 2, y + 40, CREAM, { align: 0.5 });
     if (!this.busy && it && w.includes(it) && !s.auto[it]) {
-      const away = T?.net?.state !== 'here'; text(g, away ? `${this.mateName} dropped out. The fight's on hold.` : `Waiting for ${this.mateName}...`, a.W / 2, y + 22, CREAM, { align: 0.5 });
+      const away = T?.net?.state !== 'here'; if (T?.net?.mate?.bye) { text(g, `${this.mateName} left. Their monster fights on by itself.`, a.W / 2, y + 22, CREAM, { align: 0.5 }); if (a.time - (this.byeT ?? -9) > 2) { this.byeT = a.time; this.F.send({ auto: it, on: true }).catch(() => {}); } return; } text(g, away ? `${this.mateName} dropped out. The fight's on hold.` : `Waiting for ${this.mateName}...`, a.W / 2, y + 22, CREAM, { align: 0.5 });
       if (away) a.button('auto', 20, y + 42, a.W - 40, 30, { label: `Play for ${this.mateName} until they're back`, color: 'gold', main: 1 }, () => { this.F.send({ auto: it, on: true }).catch(() => a.tell('No signal. Try again.')); }); return;
     }
     if (it && !B.unitOf(s, this.by) && !s.need[this.by]) text(g, 'Your crew\'s done. Cheer from the side.', a.W / 2, y - 1, DIM, { align: 0.5 });

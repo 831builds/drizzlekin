@@ -5,6 +5,7 @@ import { text, textW, slab, INK, CREAM, GOLD } from './app.js';
 import { duck, voiceCtx } from './audio.js';
 import { newId } from './net.js';
 import { unblock } from './talklesson.js';
+import { openStranger } from './strangers.js';
 
 // --- the sound itself: 16 thousand steps a second, 4 bits each. Our own small packing, so any phone can play what any other phone sends ---
 export const RATE = 16000, PIECE = 5120; // one piece is 0.32 s
@@ -50,6 +51,7 @@ export class Voice {
 
   // --- my side ---
   async press() {
+    if (this.T?.pub && !this.T.voiceOK) return openStranger(this.app); // with a stranger the button opens their panel until you both want to talk
     if (this.state !== 'off') return; if (!this.ready) return this.app.tell(this.net ? `${this.T.name} isn't on right now` : 'Voice is for playing together'); if (!this.io.can()) return this.app.tell('This browser has no microphone to use');
     const me = this.run = {}; this.state = 'opening'; this.opened = this.app.time; const buf = []; let st = { p: 0, i: 0 }, n = 0, sid = '', close = null, over = false; const net = this.net, sent = [];
     const send = (f, last) => { const k = n++, p = net.room(`fight/v${sid}x${k}/start`); sent.push(k); net.fb.set(p, (last ? '!' : '.') + encode(f, st)).catch(() => {}); };
@@ -85,8 +87,8 @@ export class Voice {
   // --- on the screen ---
   button(x, y, w = 30, h = 30) { // held, so it answers to the finger going down
     this.at = [x, y, w, h];
-    const a = this.app, g = a.g, on = this.state === 'on', op = this.state === 'opening'; if (!this.net?.full) return; g.globalAlpha = this.ready ? 1 : 0.45;
-    slab(g, x, y, w, h, INK, 3); slab(g, x + 1, y + 1, w - 2, h - 3 + (on ? 1 : 0), on ? '#b8322a' : op ? '#8a6a1c' : '#2f6a4c', 3); if (!on) { g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(x + 4, y + 2, w - 8, 1); } mic(g, x + (w >> 1), y + (h >> 1) - 1, CREAM); g.globalAlpha = 1;
+    const a = this.app, g = a.g, on = this.state === 'on', op = this.state === 'opening'; if (!this.net?.full) return; g.globalAlpha = this.ready || this.T.pub ? 1 : 0.45;
+    slab(g, x, y, w, h, INK, 3); slab(g, x + 1, y + 1, w - 2, h - 3 + (on ? 1 : 0), on ? '#b8322a' : op ? '#8a6a1c' : '#2f6a4c', 3); if (!on) { g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(x + 4, y + 2, w - 8, 1); } mic(g, x + (w >> 1), y + (h >> 1) - 1, CREAM); if (!this.T.voiceOK) for (let i = 0; i < 13; i++) { g.fillStyle = '#ee5a48'; g.fillRect(x + (w >> 1) - 6 + i, y + (h >> 1) - 7 + i, 2, 1); } g.globalAlpha = 1;
     if (on) { const k = Math.min(1, this.level * 2.4), r = 2 + Math.round(k * 4); g.strokeStyle = GOLD; g.lineWidth = 1; g.strokeRect(x - r + 0.5, y - r + 0.5, w + r * 2 - 1, h + r * 2 - 1); }
     a.area('mic', x - 2, y - 2, w + 4, h + 4, () => {}, { press: () => this.press() });
   }
