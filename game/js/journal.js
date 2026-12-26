@@ -2,6 +2,7 @@
 // Everything here is read off the story flags, so it works with any save and is the same for both of you. Only how many hints you asked for is your own.
 import { text, textW, wrap, slab, box, sfx, GOLD, icon } from './app.js';
 import { CLUES, RECEIPTS } from './words2.js';
+import { STORY } from './words3.js';
 const dark = '#3a2a20', mid = '#8a6c4c';
 // t: the line. on: when it shows up. off: when it's done. h: hints, from a nudge to the plain answer. opt: not needed for the story
 export const LEADS = [
@@ -27,17 +28,32 @@ export const LEADS = [
   { id: 'book', t: 'Find Imani\'s bookmark', on: 'tab', off: 'c_imani', h: [d => d('bookmark') ? 'You\'ve got it. Imani\'s in the first booth.' : 'Laundry. Look for the dryer that isn\'t spinning.', 'Late Rinse is left of the bar. Look at its front window, then go back to Imani in the booth.'] },
   { id: 'wren', t: 'Get Wren to talk about the song', on: 'tab', off: 'c_wren', h: ['Wren\'s at the end of the counter. Say anything you like, but remember what you said.', 'Wren asks the same three things twice. Give the same three answers.'] },
   { id: 'quarter', t: 'The jukebox needs a red quarter', on: 'tab', off: 'quarter', h: ['Marge\'s jukebox only takes the red ones. Somebody in here is playing for one.', 'Beat ninety with three darts. Ron and Don are at the board, top left in the bar.', 'Throw when the cross is near the middle. It slows down at the ends of its swing.'] },
-  { id: 'board', t: d => `Win two fights on the Thursday board${d('l_deb') ? ' (1 of 2)' : ''}`, on: 'tab', off: 'c2_two', h: ['Marge won\'t let you touch the jukebox till you\'ve got two wins. House rule.', d => d('l_deb') ? 'Sable\'s next. By the wall outside the bar.' : 'Deb\'s first. She\'s knitting outside the bar.', 'Set a monster up with a plus attack, then hit it with your other one.'] },
-  { id: 'juke', t: 'Wake up the jukebox', on: 'c2_ready', off: 'juke', h: ['It has power, a song and a quarter. It\'s in a mood. Heal up first.', 'Set it up with one monster and hit it with the other. Grime gums up Noise, so a Gutterpup or a Tabby Tab helps.', 'When squares turn red, step off them. Three of anything from the potato truck won\'t hurt.'] },
+  { id: 'board', t: d => `Win two fights at the bar${d('l_deb') ? ' (1 of 2)' : ''}`, on: 'tab', off: 'c2_two', h: ['Marge won\'t let you touch the jukebox till you\'ve got two wins. House rule.', d => d('l_deb') ? 'Sable\'s next. By the wall outside the bar.' : 'Deb\'s first. She\'s knitting outside the bar.', 'Soak, burn, tangle or shove something with one monster, then hit it with your other one.'] },
+  { id: 'juke', t: 'Wake up the jukebox', on: 'c2_ready', off: 'juke', h: ['It has power, a song and a quarter. It\'s in a mood. Heal up first.', 'Set it up with one monster and hit it with the other. It\'s a Noise monster. Grime hits it hardest, so bring a Gutterpup or a Tabby Tab.', 'When squares turn red, step off them. Three of anything from the potato truck won\'t hurt.'] },
   { id: 'sing', t: 'Enter the singing contest', on: 'clip', off: 'sing', h: ['Hollis is on the stage, and he\'s signed you up.', 'Go to the stage and press Sing. Tap each note as it crosses the line.'] },
   { id: 'last', t: 'Have one drink. One.', on: 'sing', off: 'last', h: ['Marge is pouring. Talk to her at the counter.'] },
   { id: 'thurs', t: d => 'Find out what happened last Thursday', on: 'tab', off: 'c2_thurs', opt: 1, h: ['You left receipts all over the place that night. Five of them. They sparkle.', 'Try the phone booth, the free couch, a booth in the bar, the umbrella stand and the jars in the cellar.'] },
   { id: 'ron', t: 'Give Ron and Don something to do', on: 'quarter', off: 'l_ron', opt: 1, h: ['They\'re still at the dartboard, and they\'re lost without that quarter.'] },
   { id: 'top', t: 'Take the top of the board from Marge', on: 'last', off: 'l_marge', opt: 1, h: ['She\'s behind the counter. She\'s been fighting since before you could drink.', 'Come rested, and set things up before you swing.'] },
-  { id: 'next', t: 'More to come. Look around, catch things, sing again', on: 'last', off: 'never', h: ['The river\'s next. It isn\'t built yet.'] },
+  // chapter three
+  { id: 'river', t: 'Take the canoe out', on: 'last', off: 'river', h: ['It\'s down by the river.', 'Take Blister Street all the way to the right. The road is open now.'] },
+  { id: 'bill', t: 'Get past Jay\'s collectors', on: 'river', off: 'billed', h: ['Two geese on the dock. They fly, so walls and water won\'t stop them.', 'Storm and Moss hit them hard. The bus stop by the river heals your crew.'] },
+  { id: 'doc', t: 'See who\'s yelling, up the bank', on: 'billed', off: 'plan', h: ['Up the bank, past the blue boathouse.', 'Go right along the river to the winch, by the sign that says ISLAND.'] },
+  { id: 'pickles', t: 'Walt\'s Kettlecraw, Pickles, is missing', on: 'paidup', off: 'freed', opt: 1, h: ['Gone since Tuesday. Somebody saw a van.', 'If the pound sold him to Jay, he\'s wherever the machine is.'] },
+  { id: 'handle', t: 'Get the winch handle from Merle', on: 'plan', off: 'merle', h: ['The bridge to the island is under water. Its winch has no handle.', 'Merle has it. He\'s in the blue boathouse, behind the counter.'] },
+  { id: 'paddle', t: 'Merle needs the paddle', on: 'merle', off: 'paddle', h: ['It fell in the river, off the end of the dock. The long one, on the left.', 'Use the rod next to Walt. Hold to reel, and let go when the line turns red.'] },
+  { id: 'vest', t: 'Merle needs the life vest', on: 'merle', off: 'vest', h: ['A goose is wearing it. In the meadow, right of the potato truck.', 'Look at the geese. They honk a tune, and you tap the same geese in the same order.'] },
+  { id: 'slip', t: 'Merle needs the rental slip', on: 'merle', off: 'slip', h: ['It\'s in the museum, in the other half of the boathouse. Talk to Nadine at the purple desk.', 'She wants the answers from the labels, even the wrong ones. Read Exhibits 2, 3, 4 and 5.', 'The roach. Set it free. First place. Soup.'] },
+  { id: 'square', t: 'Take all three to Merle', on: 'c3_three', off: 'square', h: ['Paddle, vest and slip. He\'s at his counter.'] },
+  { id: 'bridge', t: 'Raise the bridge to the island', on: 'square', off: 'bridge', h: ['Whoever stands in a ring by a winch holds up part of the bridge. Let go and it sinks.', 'One holds the winch on the bank, the other one walks to the rock. From the rock, hold it up so your friend can follow.', 'Then one of you holds the last winch, and the other one walks to the island. Alone, look at a winch and a monster will hold it.'] },
+  { id: 'isle', t: 'Break the machine on the island', on: 'bridge', off: 'isle', h: ['It\'s at the top of the island. Rest at the bus stop first.', 'It\'s Rust. Ember, Stone and Noise do well. When squares turn red, step off them.'] },
+  { id: 'nine', t: 'Something red is in the water', on: 'freed', off: 'nine', h: ['At the bottom right end of the island, by the beach.', 'It\'s Tide. Storm and Moss hit it hard. Go rest first if you\'re worn out.'] },
+  { id: 'home', t: 'Go back over the bridge', on: 'cansplit', off: 'end3', h: ['Somebody\'s waiting on the other side.'] },
+  { id: 'trophy', t: 'Get your trophy back from Mr. Pennington', on: 'end3', off: 'l_penn', opt: 1, h: ['He\'s by the bus stop at the river. He\'s stronger than he looks.'] },
+  { id: 'next', t: 'The next machine is at the Saturday Market', on: 'end3', off: 'never', h: ['That\'s the end of the game for now. Look around and catch things.'] },
 ];
 const FACT = { // things the leads look at that aren't story steps by themselves
-  c1_pick: T => T.S.team.length + T.S.box.length > 0, bev: T => !!T.S.found.bev, c2_ready: T => T.done('breaker') && T.done('song') && T.done('quarter') && T.wins() > 1, c2_two: T => T.wins() > 1, c2_thurs: T => !!T.S.found.thurs, never: () => false,
+  c1_pick: T => T.S.team.length + T.S.box.length > 0, bev: T => !!T.S.found.bev, c2_ready: T => T.done('breaker') && T.done('song') && T.done('quarter') && T.wins() > 1, c2_two: T => T.wins() > 1, c2_thurs: T => !!T.S.found.thurs, c3_three: T => T.done('merle') && T.river.owes() === 'nothing', never: () => false,
 };
 export const has = (T, k) => FACT[k] ? FACT[k](T) : T.done(k);
 export const openLeads = T => LEADS.filter(l => has(T, l.on) && !has(T, l.off));
@@ -57,6 +73,11 @@ export function openJournal(a) {
         if (n < l.h.length) a.button('h_' + l.id, X + W0 - 50, Y + 4, 45, 19, { label: n ? 'More' : 'Hint', color: n ? 'cream' : 'teal' }, () => { ask[l.id] = n + 1; sfx('page'); }); else icon(g, 'book', X + W0 - 17, Y + 8, mid);
         let yy = Y + Math.max(28, 10 + L.length * 11) - 2; H.forEach(q => { g.fillStyle = '#c8894a'; g.fillRect(X + 6, yy, 2, q.length * 11 - 1); q.forEach((s, i) => text(g, s, X + 12, yy + i * 11, '#6a4a2c')); yy += q.length * 11 + 4; }); });
     };
+    if (has(T, 'plan')) { // the story so far, at the top for good
+      head(STORY.goal);
+      add(16, Y => { text(g, 'Machines down', X + 2, Y + 2, dark); const n = T.river.machines; for (let i = 0; i < n; i++) { slab(g, X + 92 + i * 13, Y, 10, 11, '#3a2a20', 2); slab(g, X + 93 + i * 13, Y + 1, 8, 9, '#c8402c', 2); } text(g, String(n), X + 96 + n * 13, Y + 2, '#8a3a4c'); });
+      STORY.why.forEach(q => { const L = wrap(q, W0 - 6); add(L.length * 11 + 4, Y => L.forEach((s, i) => text(g, s, X + 2, Y + i * 11, mid))); });
+    }
     if (main.length) { head(main.length > 1 ? 'To do, in any order' : 'To do'); main.forEach(put); } if (side.length) { head('If you feel like it'); side.forEach(put); }
     const notes = CLUES.filter(q => T.done(q.k)).map(q => q.t), got = RECEIPTS.filter(r => S.found[r.id]); if (notes.length && !T.done('juke')) { head('What you know about the song'); notes.forEach(q => { const L = wrap(q, W0 - 14); add(L.length * 11 + 3, Y => { g.fillStyle = '#c8894a'; g.fillRect(X + 2, Y + 4, 3, 3); L.forEach((s, i) => text(g, s, X + 11, Y + 1 + i * 11, dark)); }); }); }
     if (got.length) { head(`Last Thursday, ${got.length} of ${RECEIPTS.length}`); got.forEach(r => { const L = wrap(`${r.at}: ${r.t}`, W0 - 14); add(L.length * 11 + 3, Y => { g.fillStyle = '#a8a044'; g.fillRect(X + 2, Y + 4, 3, 3); L.forEach((s, i) => text(g, s, X + 11, Y + 1 + i * 11, dark)); }); }); }

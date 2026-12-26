@@ -198,7 +198,7 @@ function hurt(s, ev, o, n, src) {
   if (o.mon.hp <= 0) {
     ev.push({ e: 'faint', id: o.id });
     o.mark = null;
-    if (o.side === 'foe') { s.beaten.push({ kind: o.mon.kind, level: o.mon.level, ...(o.mon.wired ? { wired: 1 } : {}) }); }
+    if (o.side === 'foe') { s.beaten.push({ kind: o.mon.kind, level: o.mon.level, by: s.hit, ...(o.mon.wired ? { wired: 1 } : {}) }); }
   }
 }
 function landOn(s, ev, u) { // what happens on arriving at a square
@@ -243,6 +243,7 @@ function pull(s, ev, u, o, n) { // like a push, the other way
 }
 function strike(s, ev, u, slot, aim, cells) {
   const key = movesOf(u)[slot], m = MOVES[key], from = { x: u.x, y: u.y };
+  if (u.owner) s.hit = u.owner; // whoever hit last gets to brag about it later
   let hits = 0, dealt = 0;
   const list = cells.map(c => unitAt(s, c.x, c.y)).filter(o => o && o.side !== u.side);
   if (m.shape === 'roll') {
@@ -467,6 +468,7 @@ export function think(s, u) {
 }
 
 // After a win: share out experience. Returns lines to show.
+export const TOP = 20; // as high as a level goes for now
 export function rewards(s, team, by = 'a') {
   const out = [];
   const gain = s.beaten.reduce((n, b) => n + 6 + b.level * 3 + (KIN[b.kind].big || KIN[b.kind].tall || b.wired ? 20 : 0), 0);
@@ -476,7 +478,7 @@ export function rewards(s, team, by = 'a') {
     const g = fought.has(i) ? gain : Math.round(gain / 2);
     m.xp += g;
     let ups = 0;
-    while (m.xp >= xpFor(m.level) && m.level < 15) {
+    while (m.xp >= xpFor(m.level) && m.level < TOP) {
       const before = statsOf(m).hp;
       m.xp -= xpFor(m.level); m.level++; ups++;
       m.hp += statsOf(m).hp - before;

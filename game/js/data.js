@@ -1,6 +1,8 @@
 // Monsters, attacks, elements and battlefields. Everything here is original to this game.
 
 import { MOVES3, KIN3, FIELDS3 } from './data3.js';
+import { MOVES4, KIN4, FIELDS4, GROWS } from './data4.js';
+export { GROWS };
 
 // Nine elements and Plain. Each is strong against two others and weak against two.
 export const ELEMENTS = {
@@ -189,7 +191,7 @@ export const KIN = {
     way: 'Walks, and the bridge feels it', style: 'Big hits you can see coming', note: 'Slept under the covered bridge for ninety years. Somebody rang something.',
   },
 };
-Object.assign(MOVES, MOVES3); Object.assign(KIN, KIN3);
+Object.assign(MOVES, MOVES3, MOVES4); Object.assign(KIN, KIN3, KIN4);
 export const STARTERS = ['kindlaze', 'penillon'];
 export const WILD = ['sluggage', 'cartwheeze', 'honkadove', 'bassackward', 'kettlecraw'];
 export const nameOf = m => m.nick || KIN[m.kind].name;
@@ -341,4 +343,4 @@ export const FIELDS = {
     ], ally: [3, 7], foes: [[3, 1]],
   },
 };
-Object.assign(FIELDS, FIELDS3);
+Object.assign(FIELDS, FIELDS3, FIELDS4);

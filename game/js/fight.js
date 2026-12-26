@@ -10,6 +10,9 @@ import { squareInfo } from './squares.js';
 import { LESSON } from './words.js';
 import { LESSON2 } from './words2.js';
 import { BOX3 } from './art_kin3.js';
+import { BOX4 } from './art_kin4.js';
+import { CALLS } from './words3.js';
+import { speakerFace } from './stuff4.js';
 
 // A fight with nobody else in it, behind the same few functions as a shared one.
 export class SoloFight {
@@ -129,11 +132,11 @@ export class Fight {
     if (s.auto[this.by] && !this.sending && !this.taking) { this.taking = true; this.F.send({ auto: this.by, on: false }).catch(() => {}).then(() => { this.taking = false; }); return; } // back from a dropout: take the monster back
     if (this.F.myTurn() && !this.sending && !this.gate) {
       if (this.b.need[this.by]) { this.swapping = true; return; }
-      if (this.turnOf !== s.round) { this.turnOf = s.round; this.sel = null; this.aim = null; this.swapping = this.bagging = false; sfx('tap'); const u = B.unitOf(this.b, this.by); if (u) this.log = `Your turn, ${nameOf(u.mon)}`; if (this.info.first && !this.tipped) { this.tipped = true; this.app.state.tips.fight = 1; this.app.say('How a fight goes', LESSON); } else if (s.combo && !this.app.state.tips.team) { this.app.state.tips.team = 1; this.app.say('How a fight goes', s.who.length > 1 || this.mate ? LESSON2.two : LESSON2.one); } }
+      if (this.turnOf !== s.round) { this.turnOf = s.round; if (this.info.calls && CALLS[s.round]) this.call = { t: wrap(`"${CALLS[s.round]}"`, this.app.W - 66), left: 5 }; this.sel = null; this.aim = null; this.swapping = this.bagging = false; sfx('tap'); const u = B.unitOf(this.b, this.by); if (u) this.log = `Your turn, ${nameOf(u.mon)}`; if (this.info.first && !this.tipped) { this.tipped = true; this.app.state.tips.fight = 1; this.app.say('How a fight goes', LESSON); } else if (s.combo && !this.app.state.tips.team) { this.app.state.tips.team = 1; this.app.say('How a fight goes', s.who.length > 1 || this.mate ? LESSON2.two : LESSON2.one); } }
     }
   }
   idle(dt) {
-    this.t += dt; if (this.shake > 0) this.shake -= dt;
+    this.t += dt; if (this.call) this.call.left -= dt; if (this.shake > 0) this.shake -= dt;
     for (const p of this.fx) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 130 * dt * (p.el === 'ember' ? -0.6 : p.el === 'storm' ? 1.6 : 1); } this.fx = this.fx.filter(p => p.t < p.d);
     if (this.peek) this.peek.t += dt; for (const n of this.nums) n.t += dt; this.nums = this.nums.filter(n => n.t < 1.25);
     let left = dt; while (this.q.length && left > 0) { const s = this.q[0]; if (!s.on) { s.on = 1; s.start?.(); } const use = Math.min(left, s.d - s.t); s.t += use; left -= use; s.step?.(clamp(s.t / s.d, 0, 1)); if (s.t >= s.d - 1e-6) { s.end?.(); this.q.shift(); } else break; }
@@ -219,7 +222,7 @@ export class Fight {
     this.layout(); const a = this.app, b = this.b, sh = this.shake > 0 ? Math.round(Math.sin(this.t * 80) * 2) : 0, look = FIELDS[b.field].look;
     g.save(); g.beginPath(); g.rect(0, 0, a.W, a.viewH); g.clip(); g.translate(sh, 0);
     backdrop(g, look, a.W, a.viewH, this.X0, this.Y0, b.w * BW, b.hgt * BH, this.t);
-    if (look === 'canal' || look === 'creek') fillWater(g, this.X0, this.Y0, b.w * BW, b.hgt * BH, Math.floor(this.t * 4), this.X0, this.Y0);
+    if (['canal', 'creek', 'dock', 'bank', 'island', 'shallows'].includes(look)) fillWater(g, this.X0, this.Y0, b.w * BW, b.hgt * BH, Math.floor(this.t * 4), this.X0, this.Y0);
     const me = !this.busy && !a.over && (!a.talk || a.talk.L[0].who === 'How a fight goes') ? this.me : null, pulse = 0.5 + Math.sin(this.t * 5) * 0.5;
     const marks = new Map(), put = (c, k) => marks.set(c.y * 100 + c.x, k);
     if (me && this.sel === null) for (const r of this.reach()) if (r.x !== me.x || r.y !== me.y) put(r, 'move');
@@ -258,7 +261,7 @@ export class Fight {
     for (const u of b.units) if (u.mon.wired && B.alive(u) && Math.random() < 0.3) { const v = this.v.get(u.id), p = v && this.foot(v); if (p) this.spark(p[0] + Math.random() * 30 - 15, p[1] - 10 - Math.random() * 24, 'zap', 1, 40); }
     for (const u of b.units) if (u.owner && B.alive(u)) { const v = this.v.get(u.id); if (v && v.a > 0.5) { const p = this.foot(v); a.emotes.over(g, u.owner === this.by ? 'me' : 'mate', p[0], p[1] - 47 - v.z); if (!a.emotes.on.size) a.voice?.over(g, u.owner === this.by ? 'me' : 'mate', p[0], p[1] - 42 - v.z); } }
     g.restore();
-    this.order(g); this.logline(g); this.drawPeek(g); this.controls(g);
+    this.order(g); this.logline(g); this.drawCall(g); this.drawPeek(g); this.controls(g);
   }
   flame(g, x, y) { for (let i = 0; i < 5; i++) { const h = 8 + Math.sin(this.t * 9 + i * 2) * 3 + (i === 2 ? 4 : 0), X = Math.round(x - 11 + i * 5); g.fillStyle = '#c8401c'; g.fillRect(X - 1, y - h, 5, h); g.fillStyle = '#fa9c34'; g.fillRect(X, y - h + 2, 3, h - 2); g.fillStyle = '#ffe9a0'; g.fillRect(X + 1, y - h * 0.5, 1, h * 0.5); } }
   unit(g, u, v) {
@@ -267,7 +270,7 @@ export class Fight {
     if (u.open && u.side === 'foe') { const q = 0.5 + Math.sin(this.t * 8) * 0.5; g.strokeStyle = `rgba(255,210,90,${0.5 + q * 0.5})`; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, r + 4 + q * 2, (r + 4 + q * 2) * 0.42, 0, 0, 7); g.stroke(); for (let i = 0; i < 4; i++) { const an = this.t * 1.6 + i * 1.571; g.fillStyle = GOLD; g.fillRect(Math.round(x + Math.cos(an) * (r + 7)) - 1, Math.round(y + Math.sin(an) * (r + 7) * 0.42) - 1, 2, 2); } }
     g.globalAlpha = v.a; g.fillStyle = 'rgba(8,20,26,.38)'; g.beginPath(); g.ellipse(x, y, r - fly * 0.5, (r - fly * 0.5) * 0.36, 0, 0, 7); g.fill();
     if (me) { g.strokeStyle = GOLD; g.lineWidth = 1; g.beginPath(); g.ellipse(x, y, r + 1 + Math.sin(this.t * 6), (r + 1) * 0.42, 0, 0, 7); g.stroke(); }
-    const act = v.sleep ? 'sleep' : v.act === 'hurt' && !BOX3[u.mon.kind] ? 'idle' : v.act, s = kinSprite(u.mon.kind, { size: (k.big ? 0.92 : 0.86) * (u.mon.wired ? 1.2 : 1), frame: Math.floor(this.t * 7 + u.id * 3) % 8, act, flip: v.flip, blink: v.sleep || v.dizzy || (this.t + u.id) % 3.4 < 0.13, tint: v.fl ? { k: 'w', c: [255, 255, 255], t: 0.72 } : kinTint(u.mon) });
+    const act = v.sleep ? 'sleep' : v.act === 'hurt' && !BOX3[u.mon.kind] && !BOX4[u.mon.kind] ? 'idle' : v.act, s = kinSprite(u.mon.kind, { size: (k.big ? 0.92 : 0.86) * (u.mon.wired ? 1.2 : 1), frame: Math.floor(this.t * 7 + u.id * 3) % 8, act, flip: v.flip, blink: v.sleep || v.dizzy || (this.t + u.id) % 3.4 < 0.13, tint: v.fl ? { k: 'w', c: [255, 255, 255], t: 0.72 } : kinTint(u.mon) });
     let Y = y - s.ay - Math.round(v.z + fly); const deep = this.at(v.x, v.y).g === 'water' && !fly && !v.lerp;
     if (deep) { const cut = 6; g.drawImage(s.img, 0, 0, s.w, s.ay - cut + 2, x - s.ax, Y + cut - 1, s.w, s.ay - cut + 2); g.fillStyle = 'rgba(207,238,226,.8)'; const q = Math.round(Math.sin(this.t * 4)); g.fillRect(x - 13 - q, y + 1, 26 + q * 2, 1); g.fillRect(x - 9, y + 3, 18, 1); } else g.drawImage(s.img, x - s.ax, Y);
     if (v.dizzy) for (let i = 0; i < 3; i++) { const q = this.t * 7 + i * 2.1; g.fillStyle = GOLD; const X = Math.round(x + Math.cos(q) * 13), YY = Math.round(y - 42 + Math.sin(q) * 4); g.fillRect(X - 1, YY, 3, 1); g.fillRect(X, YY - 1, 1, 3); }
@@ -290,6 +293,11 @@ export class Fight {
     text(g, 'Round ' + b.round, a.W - 32, y + 6, CREAM, { align: 1, outline: INK });
     if (!this.info.boss) a.button('flee', a.W - 27, y - 1, 23, 20, { icon: 'exit', color: 'slate' }, () => a.say('', [{ t: this.mate ? `Slip out? ${this.mateName} stays in.` : 'Slip out of this fight?', pick: [['Slip out', () => this.flee()], ['Stay', null]] }]));
     else if (this.F.solo) a.button('flee', a.W - 27, y - 1, 23, 20, { icon: 'exit', color: 'slate' }, () => a.say('', [{ t: 'Back off? It\'ll be right here when you\'re ready.', pick: [['Back off', () => { this.flee(); a.scenes.field.stepBack?.(this.info.story); }], ['Stay', null]] }]));
+  }
+  drawCall(g) { // somebody yelling over a loudspeaker. It never waits for you
+    const c = this.call, a = this.app; if (!c || c.left <= 0) return;
+    const face = speakerFace(Math.floor(this.t * 8) % 2), h = Math.max(28, c.t.length * 11 + 10), y = a.viewH - 20 - h, w = a.W - 12; g.globalAlpha = Math.min(1, c.left * 3);
+    slab(g, 6, y, w, h, INK, 2); g.drawImage(face.img, 8, y + h / 2 - 15, 30, 30); c.t.forEach((l, i) => text(g, l, 42, y + 6 + i * 11, CREAM)); g.globalAlpha = 1;
   }
   logline(g) { const a = this.app, s = this.log; if (!s) return; const w = Math.min(a.W - 8, textW(s) + 14), y = a.viewH - 15; g.globalAlpha = 0.9; slab(g, (a.W - w) / 2, y, w, 14, INK, 2); g.globalAlpha = 1; text(g, s, a.W / 2, y + 4, CREAM, { align: 0.5 }); }
   controls(g) {

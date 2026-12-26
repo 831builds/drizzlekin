@@ -84,7 +84,7 @@ const buildStrip = lazy(() => {
   put(N.mattressFront(), 98, BASE, [-78, -112, 156, 113], { sh: 0 }); put(N.rinseFront(), 258, BASE, [-74, -112, 148, 113], { id: 'rinse', sh: 0 });
   put(N.barFront(), 480, BASE, [-105, -170, 210, 171], { sh: 0 }); put(N.barDoor(), 480, BASE + 1, null, { lay: 4 }); put(F.powerPole(), 596, 238, [-22, -60, 46, 62], { sh: [8, 4] }); put(F.trashCan(), 350, 236, [-16, -60, 44, 62]); put(F.bags(1, 1), 366, 238);
   // --- in front of them ---
-  put(N.umbrellaPoster(1), 600, 246, null, { lay: 14 }); put(N.chalk(0), 520, 262, [-12, -6, 24, 8]); put(N.paperBox(), 434, 254, [-10, -6, 20, 8]); put(F.bags(3, 1), 28, 252, [-15, -8, 31, 10]); put(F.mattress(), 74, 254, [-18, -10, 36, 11]); put(F.cart(1), 318, 256, [-12, -7, 24, 9]);
+  put(N.umbrellaPoster(1), 600, 246, null, { lay: 14 }); put(N.chalk(0), 402, 262, [-12, -6, 24, 8]); put(N.paperBox(), 434, 254, [-10, -6, 20, 8]); put(F.bags(3, 1), 28, 252, [-15, -8, 31, 10]); put(F.mattress(), 74, 254, [-18, -10, 36, 11]); put(F.cart(1), 318, 256, [-12, -7, 24, 9]);
   for (const [x, y] of LAMPS) put(N.nightLamp(), x, y, [-5, -5, 10, 6]); for (const x of [126, 292, 560]) put(N.meter(), x, 281, [-4, -4, 8, 5]); put(F.hydrant(), 666, 280, [-7, -5, 14, 6]);
   put(N.deadPhone(), 700, 262, [-14, -10, 28, 11], { id: 'phone' });
   // --- the lot ---
@@ -95,7 +95,7 @@ const buildStrip = lazy(() => {
   [[642, 124, 1], [660, 176, 3], [744, 122, 0], [812, 118, 2], [738, 160, 4], [914, 160, 5], [858, 222, 7], [716, 226, 8], [642, 230, 6], [800, 186, 2], [872, 182, 3], [926, 228, 1], [754, 206, 5], [820, 204, 0], [710, 184, 6]].forEach(([x, y, s]) => put(F.weeds(s), x, y));
   // --- the street ---
   put(F.cone(), 566, 332, [-6, -4, 12, 5]); put(F.cone(1), 594, 354, null); put(F.drain(), 270, 298, [-17, -12, 34, 9], { id: 'drain2' }); put(F.deadCar(), 262, 376, [-42, -15, 84, 17], { id: 'car2' });
-  for (const [k, x, y] of [[0, 910, 306], [1, 914, 340], [0, 910, 372]]) put(F.roadblock(k), x, y, [-27, -5, 54, 7], { id: 'closed' }); for (const y of [268, 416]) put(F.jersey(40), 930, y, [-24, -8, 48, 10]); put(F.jersey(24), 950, 326, [-14, -8, 28, 10]); put(F.jersey(24), 950, 360, [-14, -8, 28, 10]);
+  for (const [k, x, y] of [[0, 910, 306], [1, 914, 340], [0, 910, 372]]) put(F.roadblock(k), x, y, [-27, -5, 54, 7], { id: 'closed', when: 'before:last' }); for (const y of [268, 416]) put(F.jersey(40), 930, y, [-24, -8, 48, 10]); put(F.jersey(24), 950, 326, [-14, -8, 28, 10], { when: 'before:last' }); put(F.jersey(24), 950, 360, [-14, -8, 28, 10], { when: 'before:last' });
   // --- below the street ---
   put(N.nightStop(), 640, 410, [-40, -13, 100, 15], { id: 'stop' }); put(F.trashCan(), 572, 412, [-8, -5, 16, 7]); put(N.umbrellaPoster(2), 850, 412.5, null, { lay: 16 }); for (const x of [340, 850]) put(F.powerPole(), x, 412, [-5, -5, 10, 7], { sh: [8, 4] }); put(N.wire(510), 595, 412.2, null, { lay: 114 }); put(N.wire(340, 1), 170, 412.2, null, { lay: 114 }); put(N.umbrellaPoster(1), 340, 412.5, null, { lay: 20 });
   put(N.spudTruck(), 176, 462, [-58, -22, 116, 23], { id: 'truck' }); put(N.chalk(1), 252, 470, [-12, -6, 24, 8]); put(N.festoon(216), 198, 512.5, null, { sh: 0, when: 'after:lights' }); put(N.festoon(216, 1), 198, 512.5, null, { sh: 0, when: 'before:lights' }); put(N.picnic(0), 112, 511, [-26, -11, 52, 12], { id: 'picnic' }); put(N.picnic(1), 266, 511, [-26, -11, 52, 12]); put(F.trashCan(), 32, 474, [-8, -5, 16, 7]); put(N.sacks(), 58, 458, [-16, -10, 32, 12]);
@@ -111,8 +111,8 @@ export const strip = {
   paint: painter(SX, SY, buildStrip, groundStrip, stripLight, sShadow, [10, 10, 22]), water: () => false,
   solidGround: (tx, ty) => stripAt(tx, ty) === 'B',
   get things() { return buildStrip(); },
-  spots: { fromblock: [40, 340], bardoor: [480, 266], stop: [636, 424], truck: [176, 482], lot: [774, 222], laundry: [258, 262] },
-  exits: [{ rect: [-4, 244, 18, 262], to: 'block', spot: 'fromstrip', dir: 'down', id: 'toblock' }, { rect: [466, 238, 28, 16], to: 'bar', spot: 'door', dir: 'up', id: 'tobar', push: -1 }],
+  spots: { fromblock: [40, 340], bardoor: [480, 266], stop: [636, 424], truck: [176, 482], fromriver: [908, 340], lot: [774, 222], laundry: [258, 262] },
+  exits: [{ rect: [-4, 244, 18, 262], to: 'block', spot: 'fromstrip', dir: 'down', id: 'toblock' }, { rect: [466, 238, 28, 16], to: 'bar', spot: 'door', dir: 'up', id: 'tobar', push: -1 }, { rect: [946, 286, 18, 90], to: 'landing', spot: 'fromstrip', dir: 'right', id: 'toriver', when: 'after:last' }],
   // places for people: a smoker by the bar's window [300, 268, down], someone who just left [556, 262, left], the spud seller [210, 484, left], a bus believer [604, 424, right], someone waiting by the phone [700, 284, down]
   // places for wild ones (x, y, roam): the lot [770, 196, 22] [726, 196, 16] [806, 170, 18] [870, 186, 14], field 'lotb'; the grass [560, 470, 22], field 'lotb'
   people: [], wilds: [], zones: { lot: [640, 108, 292, 128] },

@@ -1,6 +1,7 @@
 // The two places of chapter one: Unit 7 (the flat) and The Block (the street outside). All positions are pixels.
 // Ground letters. flat: w wall, c carpet, l lino. block: B building, g grass, d dirt, s sidewalk, r road, a alley, k canal wall, ~ water.
 import { AREAS3 } from './areas3.js';
+import { AREAS4 } from './areas4.js';
 import { Pix, hash, noise, dither, clamp, mix, hex } from './pix.js';
 import { T, G, tex } from './ground.js';
 import * as F from './stuff.js';
@@ -260,7 +261,7 @@ export const block = {
   exits: [{ rect: [302, 229, 28, 11], to: 'flat', spot: 'door', dir: 'up', id: 'homedoor' }, { rect: [788, 288, 26, 90], to: 'strip', spot: 'fromblock', dir: 'right', id: 'tostrip', when: 'after:rent' }],
   people: [
     { id: 'lon', x: 348, y: 240, dir: 'down' }, { id: 'bev', x: 286, y: 239, dir: 'down' }, { id: 'randy', x: 640, y: 338, dir: 'right' }, { id: 'noor', x: 734, y: 230, dir: 'down' },
-    { id: 'dez', x: 630, y: 400, dir: 'left' }, { id: 'walt', x: 296, y: 488, dir: 'down' }, { id: 'tess', x: 380, y: 398, dir: 'left', roam: 70 }, { id: 'gus', x: 226, y: 270, dir: 'down' }, { id: 'mona', x: 194, y: 268, dir: 'right' },
+    { id: 'dez', x: 630, y: 400, dir: 'left' }, { id: 'walt', x: 296, y: 480, dir: 'down' }, { id: 'tess', x: 380, y: 398, dir: 'left', roam: 70 }, { id: 'gus', x: 226, y: 270, dir: 'down' }, { id: 'mona', x: 194, y: 268, dir: 'right' },
     { id: 'fern', x: 138, y: 456, dir: 'down' }, { id: 'pollen', x: 244, y: 477, dir: 'left' }, { id: 'skid', x: 425, y: 112, dir: 'right', when: 'before:still' },
   ],
   wilds: [
@@ -269,10 +270,10 @@ export const block = {
   ],
   zones: { alley: [416, 48, 72, 96], lot: [24, 84, 192, 144], landing: [312, 504, 48, 48] },
 };
-export const AREAS = { flat, block, ...AREAS3 };
+export const AREAS = { flat, block, ...AREAS3, ...AREAS4 };
 // --- chapter two: who stands where, and what lives there ---
 AREAS.strip.people.push(
-  { id: 'deb', x: 512, y: 258, dir: 'down' }, { id: 'sable', x: 562, y: 264, dir: 'left' }, { id: 'otis', x: 600, y: 424, dir: 'right' }, { id: 'pilar', x: 214, y: 484, dir: 'left' }, { id: 'boone', x: 306, y: 494, dir: 'left', when: 'before:booned' },
+  { id: 'deb', x: 512, y: 262, dir: 'down' }, { id: 'sable', x: 540, y: 264, dir: 'left' }, { id: 'pilar', x: 214, y: 484, dir: 'left' }, { id: 'boone', x: 328, y: 494, dir: 'left', when: 'before:booned' },
 );
 AREAS.strip.wilds.push(
   { id: 't1', kind: 'gutterpup', lv: 7, x: 770, y: 196, r: 18, field: 'lotb', story: 'glove', when: 'after:tab' }, { id: 't2', kind: 'gutterpup', lv: 6, x: 726, y: 186, r: 14, field: 'lotb' }, { id: 't3', kind: 'tabbytab', lv: 6, x: 838, y: 186, r: 20, field: 'lotb' }, { id: 't4', kind: 'cartwheeze', lv: 6, x: 560, y: 350, r: 26, field: 'street' }, { id: 't5', kind: 'soapossum', lv: 6, x: 560, y: 476, r: 20, field: 'lotb' }, { id: 't6', kind: 'tabbytab', lv: 7, x: 700, y: 476, r: 20, field: 'lotb' },

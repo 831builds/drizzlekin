@@ -26,7 +26,12 @@ export const MOMENTS = {
   lights: { kind: 'auto', name: 'Pilar\'s lights are up' },
   song: { kind: 'auto', name: 'You worked out the song' },
   juke: { kind: 'auto', name: 'The jukebox is fixed' },
-  last: { kind: 'auto', name: 'After one drink' },
+  last: { kind: 'chapter', name: 'Start of chapter three' },
+  plan: { kind: 'auto', name: 'You made a plan' },
+  square: { kind: 'auto', name: 'Square with Merle' },
+  bridge: { kind: 'auto', name: 'The bridge is up' },
+  isle: { kind: 'auto', name: 'The island machine is down' },
+  cansplit: { kind: 'auto', name: 'After the canoe' },
 };
 
 const copy = value => JSON.parse(JSON.stringify(value));

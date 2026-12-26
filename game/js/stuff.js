@@ -432,7 +432,7 @@ export const laundromat = () => memo('wash', () => { // SOCK ORPHANAGE. Its door
 });
 export const washDoor = () => memo('washdoor', () => {
   const p = new Pix(30, 46); slab(p, 2, 1, 26, 43, S.teal, 0.5); pane(p, 6, 5, 18, 32, 4); p.rect(6, 21, 18, 2, S.steel[5]); p.rect(6, 23, 18, 1, S.steel[1]);
-  box(p, 8, 8, 14, 9, S.white, 0.85); tiny(p, 'OPEN', 8, 10, S.green[2]); p.rect(7, 26, 16, 7, S.gold[4]); tiny(p, 'ISH', 9, 27, INK); p.rect(3, 38, 24, 1, S.teal[1]); p.outline(S.teal[0]); return spr(p, 15, 44);
+  box(p, 8, 8, 14, 9, S.white, 0.85); tiny(p, 'OPEN', 8, 10, S.green[2]); p.rect(7, 26, 16, 7, S.gold[4]); tiny(p, '24H', 9, 27, INK); p.rect(3, 38, 24, 1, S.teal[1]); p.outline(S.teal[0]); return spr(p, 15, 44);
 });
 export const store = () => memo('store', () => { // GAS? NO. SNACKS. The hatch is open; storeCounter() goes in front of whoever is inside
   const W = 160, X = 6, RD = 32, SH = 21, Y = RD + SH + 6, H = 56, p = new Pix(W + 12, Y + H + 3);
@@ -569,7 +569,7 @@ export const streetLamp = () => memo('slamp', () => {
   const p = new Pix(34, 86), r = S.teal;
   p.rect(8, 14, 3, 66, r[2]); p.rect(8, 14, 1, 66, r[4]); box(p, 6, 70, 7, 12, r, 0.4); p.rect(6, 70, 7, 1, r[4]); p.rect(4, 81, 11, 2, r[1]);
   curve(p, 9, 14, 24, 10, -8, r[3], 2, r[1]); slab(p, 19, 9, 12, 5, r, 0.6); p.rect(21, 14, 8, 2, S.glow[4]); p.rect(22, 16, 6, 1, S.glow[5]);
-  p.rect(4, 40, 11, 7, S.gold[4]); tiny(p, 'YAS', 4, 41, INK); p.rect(11, 52, 3, 9, S.pink[3]);
+   p.rect(11, 52, 3, 9, S.pink[3]);
   p.outline(r[0]);
   return spr(p, 9, 82);
 });
@@ -623,7 +623,7 @@ export const board = () => memo('board', () => { // everybody's news
   poly(p, [[2, 10], [8, 2], [48, 2], [54, 10]], (u, v, x, y) => at(S.teal, 0.8 - v * 0.4 + (x % 5 === 0 ? -0.2 : 0), x, y)); p.rect(2, 10, 52, 1, S.teal[1]);
   box(p, 5, 11, 46, 29, S.wood, 0.4); box(p, 8, 13, 40, 25, S.card, 0.45);
   const n = (x, y, w, h, c, f) => { p.rect(x, y, w, h, c); p.rect(x + w - 1, y, 1, h, mix(c, [40, 20, 40], 0.3)); p.rect(x, y + h - 1, w, 1, mix(c, [40, 20, 40], 0.3)); p.set(x + (w >> 1), y, S.red[4]); f && f(x, y); };
-  n(9, 14, 13, 15, hex('#fbf1cf'), (x, y) => { disc(p, x + 6.5, y + 6, 3.4, 3, S.orange[3]); p.set(x + 4, y + 2, S.orange[2]); p.set(x + 8, y + 2, S.orange[2]); p.rect(x + 2, y + 11, 9, 1, S.stone[1]); }); n(24, 13, 11, 10, S.pink[4], (x, y) => { p.rect(x + 2, y + 3, 7, 1, S.pink[1]); p.rect(x + 2, y + 5, 5, 1, S.pink[1]); }); n(37, 15, 10, 13, S.teal[4], (x, y) => { p.rect(x + 3, y + 3, 1, 5, INK); p.rect(x + 6, y + 2, 1, 5, INK); p.rect(x + 3, y + 2, 4, 1, INK); p.rect(x + 2, y + 7, 2, 2, INK); p.rect(x + 5, y + 6, 2, 2, INK); }); n(23, 25, 14, 11, S.gold[4], (x, y) => { tiny(p, 'HUH', x + 1, y + 3, INK); }); n(10, 30, 11, 7, S.white[5], (x, y) => { for (let i = 0; i < 11; i += 2) p.rect(x + i, y + 4, 1, 4, S.stone[1]); p.rect(x + 1, y + 1, 8, 1, S.red[2]); }); n(39, 29, 9, 9, S.leaf[4], (x, y) => { p.rect(x + 2, y + 3, 5, 3, S.leaf[1]); });
+  n(9, 14, 13, 15, hex('#fbf1cf'), (x, y) => { disc(p, x + 6.5, y + 6, 3.4, 3, S.orange[3]); p.set(x + 4, y + 2, S.orange[2]); p.set(x + 8, y + 2, S.orange[2]); p.rect(x + 2, y + 11, 9, 1, S.stone[1]); }); n(24, 13, 11, 10, S.pink[4], (x, y) => { p.rect(x + 2, y + 3, 7, 1, S.pink[1]); p.rect(x + 2, y + 5, 5, 1, S.pink[1]); }); n(37, 15, 10, 13, S.teal[4], (x, y) => { p.rect(x + 3, y + 3, 1, 5, INK); p.rect(x + 6, y + 2, 1, 5, INK); p.rect(x + 3, y + 2, 4, 1, INK); p.rect(x + 2, y + 7, 2, 2, INK); p.rect(x + 5, y + 6, 2, 2, INK); }); n(23, 25, 14, 11, S.gold[4], (x, y) => { tiny(p, 'CAT', x + 1, y + 3, INK); }); n(10, 30, 11, 7, S.white[5], (x, y) => { for (let i = 0; i < 11; i += 2) p.rect(x + i, y + 4, 1, 4, S.stone[1]); p.rect(x + 1, y + 1, 8, 1, S.red[2]); }); n(39, 29, 9, 9, S.leaf[4], (x, y) => { p.rect(x + 2, y + 3, 5, 3, S.leaf[1]); });
   p.outline(S.wood[0]); return spr(p, 28, 55);
 });
 export const chair = (c = 'teal') => memo('chair' + c, () => { const p = new Pix(26, 30), r = S[c]; p.line(5, 27, 19, 15, S.steel[3]); p.line(20, 27, 6, 15, S.steel[4]); p.rect(4, 3, 2, 15, S.steel[4]); p.rect(20, 3, 2, 15, S.steel[2]); for (let j = 0; j < 11; j++) for (let i = 0; i < 14; i++) p.set(6 + i, 4 + j, (Math.floor(i / 3) + Math.floor(j / 3)) % 2 ? S.white[4] : r[3]); for (let j = 0; j < 4; j++) for (let i = 0; i < 17; i++) p.set(4 + i, 15 + j, j === 3 ? r[1] : Math.floor(i / 3) % 2 ? S.white[5] : r[4]); p.rect(3, 13, 3, 2, S.steel[5]); p.rect(20, 13, 3, 2, S.steel[4]); p.outline(r[0]); return spr(p, 13, 28); });

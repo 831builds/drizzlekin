@@ -4,14 +4,17 @@ import { Pix, hash, noise, dither, clamp, mix, hex, makeCanvas } from './pix.js'
 import { G, tex, BW, BH } from './ground.js';
 import { FIELDS } from './data.js';
 import * as F from './stuff.js';
-import { LOOKS3 } from './fieldart3.js';
+import { LOOKS3 as INSIDE } from './fieldart3.js';
+import { LOOKS4 } from './fieldart4.js';
 const { S, at: pick, box, slab, cube, disc, poly, grad, tiny, brickAt } = F;
 const SUN = [255, 240, 186], DUSK = [30, 22, 70], WHITE = hex('#fffaf0'), INK = hex('#1a1420');
 const PLAIN = { g: 'grass', d: 'dirt', f: 'floor', a: 'road', w: 'water', p: 'plank' };
 
+const LOOKS3 = new Proxy({}, { get: (_, k) => INSIDE[k] || LOOKS4[k] }); // looks painted in files of their own
+
 // What lies under a cover piece or a rock: whatever most of its neighbors are.
 const unders = new Map();
-function under(t, x, y, look) {
+export function under(t, x, y, look) {
   if (Object.values(PLAIN).includes(t.g)) return t.g;
   const k = look + x + ',' + y; if (unders.has(k)) return unders.get(k);
   const n = {}, R = FIELDS[look]?.rows.map(r => r.split(' ')) || [];
@@ -19,7 +22,7 @@ function under(t, x, y, look) {
   const best = Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || { kitchen: 'floor', lot: 'grass', street: 'road', canal: 'floor', alley: 'road' }[look] || 'grass';
   unders.set(k, best); return best;
 }
-const cell = (look, x, y) => { const c = FIELDS[look]?.rows[y]?.split(' ')[x]; return c ? { g: c[0], h: +c[1] } : null; };
+export const cell = (look, x, y) => { const c = FIELDS[look]?.rows[y]?.split(' ')[x]; return c ? { g: c[0], h: +c[1] } : null; };
 function topColor(kind, look, h, i, j, x, y) { // i, j inside the square; x, y the square
   const X = x * BW + i, Y = y * BH + j;
   if (look === 'kitchen') {
@@ -109,9 +112,9 @@ const binTower = s => memo('bint' + s, () => { const p = new Pix(38, 72), r = s 
   const bin = (y, h, q) => { for (let j = 0; j < h; j++) for (let i = 0; i < 32; i++) { let v = 0.6 - j / 60 - (i > 26 ? 0.18 : 0) + (noise(i / 7, (j + y) / 6, 5) - 0.5) * 0.3 + (i % 8 === 0 ? 0.24 : i % 8 === 7 ? -0.2 : 0); p.set(3 + i, y + j, j < 3 ? q[j === 0 ? 5 : 3] : noise(i / 4, (j + y) / 5, 12) > 0.8 ? pick(S.rust, 0.5, i, j) : pick(q, v, i, j)); } p.rect(3, y + h - 1, 32, 1, q[0]); }; bin(23, 20, s ? S.olive : S.teal); bin(43, 24, r); p.rect(1, 48, 3, 7, S.steel[3]); p.rect(34, 48, 3, 7, S.steel[1]); p.rect(12, 51, 2, 4, WHITE); p.rect(21, 51, 2, 4, WHITE); for (let i = 0; i < 9; i++) p.set(13 + i, 59 - Math.round(Math.sin(i / 8 * 3.14) * (s ? 2 : -2)), WHITE); disc(p, 9, 67, 2.6, 2.6, S.dark[1]); disc(p, 29, 67, 2.6, 2.6, S.dark[1]); p.outline(r[0]); return spr(p, 19, 69); });
 const junkLamp = () => memo('jlamp', () => { const p = new Pix(40, 78), r = S.teal; p.rect(18, 14, 4, 54, r[2]); p.rect(18, 14, 1, 54, r[4]); p.rect(21, 14, 1, 54, r[1]); slab(p, 13, 4, 14, 5, r, 0.6); grad(p, 15, 9, 10, 6, S.glow, 0.9, 0.6); p.rect(11, 34, 18, 9, S.gold[4]); p.rect(11, 42, 18, 1, S.gold[2]); tiny(p, 'LOST', 13, 36, INK);
   box(p, 15, 62, 10, 11, r, 0.4); p.rect(15, 62, 10, 1, r[4]); disc(p, 9, 66, 7, 6.6, (u, v, x, y) => pick(S.bag, 0.62 - (u + v) * 0.32, x, y)); p.rect(8, 57, 3, 3, S.bag[3]); cube(p, 24, 58, 13, 4, 12, S.card, 0.5); p.rect(29, 58, 3, 8, S.card[5]); p.line(27, 50, 31, 58, S.wood[4]); disc(p, 27, 49, 3, 2, S.red[4]); p.outline(hex('#16202a')); return spr(p, 20, 74); });
-const reeds = s => memo('cre' + s, () => { const p = new Pix(28, 34); for (let i = 0; i < 10; i++) { const x = 5 + i * 1.9, h = 13 + hash(i, s) * 14, b = (hash(s, i) - 0.4) * 7; for (let k = 0; k < h; k++) { p.set(Math.round(x + b * (k / h) ** 2), 31 - k, S[i % 3 ? 'leaf' : 'green'][clamp(2 + Math.floor(k / h * 4), 1, 5)]); } if (i % 3 === 1) for (let k = 0; k < 6; k++) { p.set(Math.round(x + b), Math.round(31 - h - 2 + k), S.wood[2]); p.set(Math.round(x + b) + 1, Math.round(31 - h - 2 + k), S.wood[4]); } } p.outline(hex('#12301c')); return spr(p, 14, 31); });
-const wetBlock = () => memo('wblock', () => { const b = F.block(), p = new Pix(38, 32), c = makeCanvas(38, 32), g = c.getContext('2d'); disc(p, 19, 25, 17, 5, G.water[5]); disc(p, 19, 25.6, 15.6, 4, G.water[1]); g.drawImage(p.canvas(), 0, 0); g.drawImage(b.img, 3, 1); return { img: c, w: 38, h: 32, ax: 19, ay: 26 }; });
-const smallTree = s => memo('ltree' + s, () => { const t = F.tree(s), k = 0.8, w = Math.round(t.w * k), h = Math.round(t.h * k), c = makeCanvas(w, h), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(t.img, 0, 0, w, h); return { img: c, w, h, ax: Math.round(t.ax * k), ay: Math.round(t.ay * k) }; });
+export const reeds = s => memo('cre' + s, () => { const p = new Pix(28, 34); for (let i = 0; i < 10; i++) { const x = 5 + i * 1.9, h = 13 + hash(i, s) * 14, b = (hash(s, i) - 0.4) * 7; for (let k = 0; k < h; k++) { p.set(Math.round(x + b * (k / h) ** 2), 31 - k, S[i % 3 ? 'leaf' : 'green'][clamp(2 + Math.floor(k / h * 4), 1, 5)]); } if (i % 3 === 1) for (let k = 0; k < 6; k++) { p.set(Math.round(x + b), Math.round(31 - h - 2 + k), S.wood[2]); p.set(Math.round(x + b) + 1, Math.round(31 - h - 2 + k), S.wood[4]); } } p.outline(hex('#12301c')); return spr(p, 14, 31); });
+export const wetBlock = () => memo('wblock', () => { const b = F.block(), p = new Pix(38, 32), c = makeCanvas(38, 32), g = c.getContext('2d'); disc(p, 19, 25, 17, 5, G.water[5]); disc(p, 19, 25.6, 15.6, 4, G.water[1]); g.drawImage(p.canvas(), 0, 0); g.drawImage(b.img, 3, 1); return { img: c, w: 38, h: 32, ax: 19, ay: 26 }; });
+export const smallTree = s => memo('ltree' + s, () => { const t = F.tree(s), k = 0.8, w = Math.round(t.w * k), h = Math.round(t.h * k), c = makeCanvas(w, h), g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(t.img, 0, 0, w, h); return { img: c, w, h, ax: Math.round(t.ax * k), ay: Math.round(t.ay * k) }; });
 
 export function decor(t, x, y, look) {
   if (LOOKS3[look]) return LOOKS3[look].decor(t, x, y, look);

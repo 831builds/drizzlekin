@@ -8,7 +8,7 @@ import { SWITCH, LIGHTS, SONG, POLE, DARTS, SING, CLUES, GIVE } from './words2.j
 const dark = '#3a2a20', mid = '#8a6c4c', shade = (g, a, k = 0.6) => { g.fillStyle = `rgba(8,16,24,${k})`; g.fillRect(0, 0, a.W, a.H); };
 const inZ = (z, p) => !!p && p.x > z[0] && p.x < z[0] + z[2] && p.y > z[1] && p.y < z[1] + z[3];
 const pickOf = l => l[Math.floor(Math.random() * l.length)];
-const frame = (a, g, h, title, sub, close) => { const x = 5, w = a.W - 10, y = Math.max(a.safeT + 5, Math.round((a.H - a.safeB - h) / 2)); shade(g, a); box(g, x, y, w, h); text(g, title, x + 10, y + 10, dark, { size: 2 }); if (sub) wrap(sub, w - 50).slice(0, 2).forEach((l, i) => text(g, l, x + 10, y + 30 + i * 11, mid)); a.button('close', x + w - 32, y + 6, 26, 24, { icon: 'x', color: 'red' }, () => { sfx('back'); close(); }); return { x, y, w, h }; };
+const frame = (a, g, h, title, sub, close) => { const x = 5, w = a.W - 10, y = Math.max(a.safeT + 5, Math.round((a.H - a.safeB - h) / 2)); shade(g, a); box(g, x, y, w, h); text(g, title, x + 10, y + 10, dark, { size: 2 }); if (sub) wrap(sub, w - 24 - (sub.length > 60 ? 0 : 26)).slice(0, 3).forEach((l, i) => text(g, l, x + 10, y + 30 + i * 11, mid)); a.button('close', x + w - 32, y + 6, 26, 24, { icon: 'x', color: 'red' }, () => { sfx('back'); close(); }); return { x, y, w, h }; };
 
 // --- Pilar's string of lights: two poles, and somebody has to stand still at both ---
 export function poles(G, dt) {
@@ -18,7 +18,21 @@ export function poles(G, dt) {
   else { const pal = S.team.find(q => q.hp > 0) || S.team[0]; if (!G.sent) { if (!still) return; G.sent = 2; return a.say('', [{ t: POLE.alone(nameOf(pal)), pick: [['Up you go', () => { G.sent = 1; sfx('item'); }], ['Not yet', null]] }]); } if (G.sent !== 1) return; G.poleT = POLE.both; if (!still) { G.hold = Math.max(0, (G.hold || 0) - dt * 2); return; } }
   const old = G.hold || 0; G.hold = old + dt; if (Math.floor(G.hold * 3) !== Math.floor(old * 3)) sfx('neon'); if (G.hold >= 3) { G.hold = 0; T.step('lights').then(ok => { if (ok) T.say(GIVE.pilar); }); }
 }
-export function poleHud(g, a) { const G = a.scenes.field, S = a.state; if (S.area !== 'strip' || a.modal() || !G.poleT || a.tale.done('lights') || !(inZ(AREAS.strip.zones.poleL, S) || inZ(AREAS.strip.zones.poleR, S))) return; const s = G.poleT, L = wrap(s, a.W - 40), w = Math.max(...L.map(q => textW(q))) + 18, h = L.length * 11 + 14, y = a.viewH - h - 8; slab(g, (a.W - w) / 2, y, w, h, INK, 2); L.forEach((q, i) => text(g, q, a.W / 2, y + 5 + i * 11, CREAM, { align: 0.5 })); bar(g, (a.W - w) / 2 + 8, y + h - 7, w - 16, 3, clamp((G.hold || 0) / 3, 0, 1), GOLD); }
+function sign(g, a, words, foot = 0) { // a dark line of text at the bottom of the view, over nothing you need
+  const L = wrap(words, a.W - 40), w = Math.max(...L.map(q => textW(q))) + 18, h = L.length * 11 + 8 + foot, y = a.viewH - h - 8;
+  slab(g, (a.W - w) / 2, y, w, h, INK, 2);
+  L.forEach((q, i) => text(g, q, a.W / 2, y + 5 + i * 11, CREAM, { align: 0.5 }));
+  return { w, h, y };
+}
+// Where to stand: a ring by each pole, until the lights are up
+export function poleRings(g, cx, cy, t, T) {
+  if (T.S.area !== 'strip' || !T.done('pals') || T.done('lights')) return;
+  for (const z of [AREAS.strip.zones.poleL, AREAS.strip.zones.poleR]) {
+    const x = z[0] + z[2] / 2 - cx, y = z[1] + z[3] / 2 - cy, r = 15 + Math.sin(t * 4) * 1.5;
+    for (const [c, w] of [[INK, 4], [GOLD, 2]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.ellipse(x, y, r, r * 0.55, 0, 0, 7); g.stroke(); }
+  }
+}
+export function poleHud(g, a) { const G = a.scenes.field, S = a.state; if (S.area !== 'strip' || a.modal() || !G.poleT || a.tale.done('lights') || !(inZ(AREAS.strip.zones.poleL, S) || inZ(AREAS.strip.zones.poleR, S))) return; const { w, h, y } = sign(g, a, G.poleT, 6); bar(g, (a.W - w) / 2 + 8, y + h - 7, w - 16, 3, clamp((G.hold || 0) / 3, 0, 1), GOLD); }
 
 // --- the breaker box. Each switch flips a few lights. Whoever is upstairs can see them, whoever is down here can't ---
 const WIRES = [[1, 2], [1, 3, 4], [1, 2, 3], [0, 1], [3, 4]]; // 1, 2 and 4 light everything
@@ -32,15 +46,72 @@ export function barLights(g, cx, cy, vw, vh, t, T) {
   SPOT.forEach(([x, y, r], i) => { if (v >> i & 1) { glow(g, x - cx, y - cy, r * 1.5, 0.75 + Math.sin(t * 30 + i) * 0.04, i === 1 ? '190,255,150' : i % 2 ? '255,190,110' : '255,120,200'); if (T.full) text(g, LIGHTS[i], x - cx, y - cy - 20, GOLD, { align: 0.5, outline: INK }); } });
   for (const [x, y] of [[92, 118], [172, 118], [252, 118], [50, 176], [50, 244]]) glow(g, x - cx, y - cy, 26, 0.4 + Math.sin(t * 9 + x) * 0.06); // Marge has candles
 }
+const changedBy = i => LIGHTS.filter((_, k) => WIRES[i].includes(k));
+const listed = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+
 export function openBreaker(a) {
-  const S = a.state, T = a.tale, T2 = a.together, close = () => { a.over = null; }; let yell = '', yellT = 0, n = 0, done = false, t = 0;
-  const flip = i => { S.sw = (S.sw || 0) ^ 1 << i; n++; sfx('breaker'); T2.hello(); const v = lit(a), eyes = T.full && T2.here && T2.area === 'bar'; const on = LIGHTS.filter((_, k) => v >> k & 1);
-    if (v === ALL && !done) { done = true; yell = SWITCH.all; yellT = 0; setTimeout(() => { if (a.over === me) close(); T.step('breaker'); }, 1300); } else if (!eyes || n % 6 === 0) { yell = on.length ? SWITCH.some(on.join(', ')) : SWITCH.none; yellT = 0; } else yell = SWITCH.mate(T2.name); };
-  const me = a.over = { close, draw(g, dt) {
-    t += dt; yellT += dt; const { x, y, w, h } = frame(a, g, 214, SWITCH.title, SWITCH.sub + ' ' + SWITCH.blind, close), m = switches(a), bw = Math.floor((w - 20 - 16) / 5), Y = y + 62; slab(g, x + 8, Y - 6, w - 16, 92, '#3c4a58', 2); slab(g, x + 9, Y - 5, w - 18, 90, '#5c6c7c', 2);
-    for (let i = 0; i < 5; i++) { const X = x + 10 + i * (bw + 4), up = m >> i & 1; a.area('sw' + i, X, Y - 4, bw, 88, () => { if (!done) flip(i); }); slab(g, X + 2, Y, bw - 4, 66, '#1c2630', 2); const ky = up ? Y + 5 : Y + 34; slab(g, X + 5, ky, bw - 10, 26, up ? '#b07c1c' : '#2c3844', 2); slab(g, X + 6, ky + 1, bw - 12, 22, up ? '#ffd25a' : '#8494a4', 2); g.fillStyle = up ? '#fff0b0' : '#a8b6c4'; g.fillRect(X + 8, ky + 3, bw - 16, 2); text(g, String(i + 1), X + bw / 2, Y + 71, CREAM, { align: 0.5 }); }
-    const L = wrap(yell || 'Five switches. Somebody wired them on a bet.', w - 24); L.slice(0, 3).forEach((s, i) => text(g, s, a.W / 2, y + 160 + i * 11, yell ? '#8a3a4c' : dark, { align: 0.5 }));
+  const S = a.state, T = a.tale, T2 = a.together;
+  const known = S.wires ||= {}; // the switches you've tried: what each one changes stays written under it
+  let note = '', shout = '', flips = 0, done = false;
+  const close = () => { a.over = null; };
+  const eyesUpstairs = () => T.full && T2.here && T2.area === 'bar';
+  const lightsOn = () => LIGHTS.filter((_, k) => lit(a) >> k & 1);
+
+  const flip = i => {
+    S.sw = (S.sw || 0) ^ 1 << i;
+    known[i] = 1;
+    flips++;
+    sfx('breaker');
+    T2.hello();
+    note = SWITCH.changed(i + 1, listed(changedBy(i)));
+    if (lit(a) === ALL && !done) {
+      done = true;
+      shout = SWITCH.all;
+      setTimeout(() => { if (a.over === panel) close(); T.step('breaker'); }, 1300);
+    }
+  };
+
+  const drawSwitch = (g, i, x, y, w) => {
+    const up = switches(a) >> i & 1, handle = up ? y + 5 : y + 34;
+    a.area('sw' + i, x, y - 4, w, 88, () => { if (!done) flip(i); });
+    slab(g, x + 2, y, w - 4, 66, '#1c2630', 2);
+    slab(g, x + 5, handle, w - 10, 26, up ? '#b07c1c' : '#2c3844', 2);
+    slab(g, x + 6, handle + 1, w - 12, 22, up ? '#ffd25a' : '#8494a4', 2);
+    g.fillStyle = up ? '#fff0b0' : '#a8b6c4';
+    g.fillRect(x + 8, handle + 3, w - 16, 2);
+    text(g, String(i + 1), x + w / 2, y + 71, CREAM, { align: 0.5 });
+    // five little dots, one for each light: gold for the ones this switch changes
+    for (let k = 0; k < 5; k++) {
+      g.fillStyle = INK;
+      g.fillRect(x + w / 2 - 13 + k * 5, y + 82, 5, 5);
+      g.fillStyle = !known[i] ? '#4a5866' : WIRES[i].includes(k) ? GOLD : '#2c3844';
+      g.fillRect(x + w / 2 - 12 + k * 5, y + 83, 3, 3);
+    }
+  };
+
+  const panel = a.over = { close, draw(g) {
+    const { x, y, w } = frame(a, g, 258, SWITCH.title, SWITCH.rule, close);
+    const wide = Math.floor((w - 36) / 5), top = y + 72;
+    slab(g, x + 8, top - 6, w - 16, 100, '#3c4a58', 2);
+    slab(g, x + 9, top - 5, w - 18, 98, '#5c6c7c', 2);
+    for (let i = 0; i < 5; i++) drawSwitch(g, i, x + 10 + i * (wide + 4), top, wide);
+
+    let Y = top + 100;
+    const say = (s, c) => { for (const l of wrap(s, w - 24)) { text(g, l, a.W / 2, Y, c, { align: 0.5 }); Y += 11; } Y += 3; };
+    if (note) say(note, '#8a3a4c');
+    if (shout) say(shout, '#1f6a74');
+    else if (eyesUpstairs()) say(SWITCH.mate(T2.name), '#1f6a74');
+    else say(lightsOn().length ? SWITCH.some(listed(lightsOn())) : SWITCH.none, '#1f6a74');
+    if (!done && flips >= 5) say(flips >= 10 ? SWITCH.answer : SWITCH.hint, dark);
   } };
+}
+// For the one upstairs: what they're looking at, and that it's their job to say it
+export function lightsHud(g, a) {
+  const T = a.tale;
+  if (a.state.area !== 'bar' || !T.full || a.modal() || !a.together.here || a.together.area !== 'cellar') return;
+  if (!T.done('lights') || !T.done('cellar') || T.done('breaker')) return;
+  const on = LIGHTS.filter((_, k) => lit(a) >> k & 1);
+  sign(g, a, SWITCH.upstairs(a.together.name, on.length ? listed(on) : 'none'));
 }
 
 // --- the jukebox: four pictures in the right order ---

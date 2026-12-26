@@ -13,8 +13,10 @@ import { openMenu, openMap } from './pack.js';
 import { glow, rain } from './light.js';
 import { warm } from './audio.js';
 import { nightLight } from './areas3.js';
-import { barLights, poles, poleHud } from './puzzles.js';
+import { bridge, bridgeRings, bridgeHud } from './puzzles3.js';
+import { barLights, poles, poleHud, poleRings, lightsHud } from './puzzles.js';
 import { openJournal } from './journal.js';
+import { kinTint } from './fight.js';
 
 const CH = 96, SPEED = 88, AWAY = 240; // seconds before a wild one comes back
 export const lookOf = m => ({ coat: m.coat || 'yellow', skin: 0, hair: 'brown', hs: 'short', ...(m.look || {}) });
@@ -42,7 +44,7 @@ export class Walk {
   refresh() { this.near = null; }
   warmUp() { const a = this.app; for (const [i, j] of this.view()) this.chunk(i, j); for (const s of [this.A.song, 'scrap', this.A.id === 'bar' ? 'juke' : 'landlord']) if (a.touched) warm(s); }
   view() { const a = this.app, cx = Math.round(this.cam.x), cy = Math.round(this.cam.y), l = []; for (let j = Math.floor(cy / CH); j <= Math.floor((cy + a.viewH) / CH); j++) for (let i = Math.floor(cx / CH); i <= Math.floor((cx + a.W) / CH); i++) l.push([i, j]); return l; }
-  chunk(i, j) { const A = this.A, k = A.id + i + ',' + j; let c = this.chunks.get(k); if (c === undefined) { if (this.chunks.size > 120) this.chunks.delete(this.chunks.keys().next().value); c = i < 0 || j < 0 || i * CH >= A.w * T || j * CH >= A.h * T ? null : A.paint(i * CH, j * CH, CH, CH); this.chunks.set(k, c); } return c; }
+  chunk(i, j) { const A = this.A, k = A.id + (A.tone?.() || '') + i + ',' + j; let c = this.chunks.get(k); if (c === undefined) { if (this.chunks.size > 120) this.chunks.delete(this.chunks.keys().next().value); c = i < 0 || j < 0 || i * CH >= A.w * T || j * CH >= A.h * T ? null : A.paint(i * CH, j * CH, CH, CH); this.chunks.set(k, c); } return c; }
   follow(k) { const a = this.app, W0 = a.together?.watch, S = W0?.ready !== undefined && W0.at?.area === a.state.area ? W0.at : a.state, /* a talk that pulled you in: both screens look at the same spot */ w = this.A.w * T, h = this.A.h * T, to = (v, size, view) => size <= view ? (size - view) / 2 : clamp(v, 0, size - view); this.cam.x += (to(S.x - a.W / 2, w, a.W) - this.cam.x) * k; this.cam.y += (to(S.y - 14 - a.viewH * 0.54, h, a.viewH) - this.cam.y) * k; }
   // --- controls ---
   down(p) { const a = this.app; if (this.fishing) { this.hook(); return 'free'; } if (p.y > a.viewH && p.x < a.W * 0.62) { p.cx = clamp(p.x, 34, a.W * 0.62 - 8); p.cy = clamp(p.y, a.viewH + 30, a.H - 26 - a.safeB * 0.5); this.stick = p; return 'stick'; } return 'free'; }
@@ -66,7 +68,7 @@ export class Walk {
     } else this.step = 0;
     this.follow(Math.min(1, dt * 9)); const A = this.A; if (this.place !== A.id) { if (this.place || !S.tips['in_' + A.id]) this.banner = { n: A.name, t: 2.4 }; S.tips['in_' + A.id] = 1; this.place = A.id; music(A.song); }
     if (this.landed && (v < 0.12 || Math.hypot(S.x - this.landed[0], S.y - this.landed[1]) > 40)) this.landed = null; if (!this.landed) for (const e of A.exits) { if (!shown(e, this.done) || (e.push && dy * e.push < Math.max(0.3, Math.abs(dx) * 1.15))) continue; /* push: a door in a wall. Walk into it, not past it */ const [x, y, w, h] = e.rect; if (S.x > x && S.x < x + w && S.y > y && S.y < y + h) return a.tale.exit(e, this); }
-    this.wilds(); if (a.fade) return; if (A.id === 'strip') poles(this, dt); this.near = this.findNear(); if (a.together?.later && !a.modal()) return a.together.catchUp(); const P = a.together?.pending; if (P && !a.modal()) { a.together.pending = null; if (a.time - P.t < 90 && !(P.key.startsWith('s_') && this.done(P.key.slice(2)))) return a.tale.enter(P); } a.tale.events(this); if (a.name === 'field' && !a.modal() && !a.tale.busy && !a.fade) a.restore?.quiet();
+    this.wilds(); if (a.fade) return; if (A.id === 'strip') poles(this, dt); if (a.tale.done('last')) bridge(this, dt); this.near = this.findNear(); if (a.together?.later && !a.modal()) return a.together.catchUp(); const P = a.together?.pending; if (P && !a.modal()) { a.together.pending = null; if (a.time - P.t < 90 && !(P.key.startsWith('s_') && this.done(P.key.slice(2)))) return a.tale.enter(P); } a.tale.events(this); if (a.name === 'field' && !a.modal() && !a.tale.busy && !a.fade) a.restore?.quiet();
   }
   idle(dt) { this.t += dt; }
   travel(e) { const a = this.app, S = a.state; if (a.fade) return; this.stick = null; sfx('door'); a.fade = { t: 0, d: 0.3, how: 'dark', swap: () => { S.area = e.to; [S.x, S.y] = AREAS[e.to].spots[e.spot]; S.dir = e.dir || 'down'; this.jumped(); this.landed = [S.x, S.y]; /* still holding a key: don't walk straight back out */ a.store(); } }; }
@@ -82,7 +84,7 @@ export class Walk {
     const S = this.app.state, A = this.A, d = { down: [0, 9], up: [0, -11], left: [-11, -1], right: [11, -1] }[S.dir], x = S.x + d[0], y = S.y + d[1]; let best = null, bd = 1e9;
     for (const p of A.people) { if (!shown(p, this.done) || p.id === 'skid') continue; const q = p.id === 'noor' ? 99 : Math.hypot(this.px(p) - x, p.y - y); if (q < 22 && q < bd) { bd = q; best = { p, label: 'Talk', x: this.px(p), y: p.y - 38 }; } }
     if (S.area === 'flat' && this.lump()) { const [lx, ly] = A.spots.lump; if (Math.hypot(lx - x, ly + 10 - y) < 26) return { p: { id: 'lump' }, label: 'Poke', x: lx, y: ly - 26 }; }
-    if (!best) for (const o of A.things) if (o.id && o.solid && shown(o, this.done) && !['homedoor', 'frontdoor'].includes(o.id)) { const [sx, sy, w, h] = o.solid, qx = clamp(x, sx, sx + w), qy = clamp(y, sy, sy + h), q = Math.hypot(qx - x, qy - y); if (q < 19 && q < bd) { bd = q; best = { o, label: { stop: 'Rest', fishing: 'Fish', store: 'Shop', counter: 'Talk', stage: 'Sing', jukebox: this.done('breaker') ? 'Play' : 'Look', breaker: this.done('breaker') ? 'Look' : 'Open' }[o.id] || 'Look', x: clamp(o.x, S.x - 40, S.x + 40), y: Math.max(o.y - o.s.ay - 2, S.y - 60) }; } }
+    if (!best) for (const o of A.things) if (o.id && o.solid && shown(o, this.done) && !['homedoor', 'frontdoor'].includes(o.id)) { const [sx, sy, w, h] = o.solid, qx = clamp(x, sx, sx + w), qy = clamp(y, sy, sy + h), q = Math.hypot(qx - x, qy - y); if (q < 19 && q < bd) { bd = q; best = { o, label: { stop: 'Rest', fishing: 'Fish', riverfish: 'Fish', penn: 'Talk', merlesdesk: 'Talk', ticket: 'Talk', truck: this.done('lights') ? 'Shop' : 'Look', store: 'Shop', counter: 'Talk', stage: 'Sing', jukebox: this.done('breaker') ? 'Play' : 'Look', breaker: this.done('breaker') ? 'Look' : 'Open' }[o.id] || 'Look', x: clamp(o.x, S.x - 40, S.x + 40), y: Math.max(o.y - o.s.ay - 2, S.y - 60) }; } }
     if (!best && S.area === 'block') { const [fx, fy] = A.spots.fishing; if (Math.hypot(S.x - fx, S.y - fy) < 20) best = { o: { id: 'fishing' }, label: 'Fish', x: fx, y: fy - 34 }; }
     return best;
   }
@@ -92,9 +94,9 @@ export class Walk {
     p.still = Math.hypot(S.x - p.at, S.y - p.y) < 30; if (!p.still) p.at += Math.max(-60 * dt, Math.min(60 * dt, to - p.at)); return p.at;
   }
   act() { const n = this.near, a = this.app; if (!n || a.modal() || a.tale.busy || a.together?.lead || a.time - (a.talkEnd ?? -9) < 0.4) return; this.stick = null; sfx('tap'); if (n.p) { const S = a.state; if (n.p.x && !n.p.roam) n.p.face = Math.abs(S.x - n.p.x) > Math.abs(S.y - n.p.y) ? (S.x < n.p.x ? 'left' : 'right') : (S.y < n.p.y ? 'up' : 'down'); a.tale.talk(n.p.id); } else a.tale.look(n.o.id, this); }
-  rest(home) { const a = this.app, S = a.state, camp = S.area === 'strip' ? 'strip' : 'stop'; a.fade = { t: 0, d: 0.5, how: 'dark', swap: () => { healAll(S); if (!home) { S.camp = camp; sfx('bus'); } else sfx('heal'); this.grace = 1.5; a.store(); a.tell(REST.done, 3); } }; }
+  rest(home) { const a = this.app, S = a.state, camp = S.area === 'block' ? 'stop' : S.area; a.fade = { t: 0, d: 0.5, how: 'dark', swap: () => { healAll(S); if (!home) { S.camp = camp; sfx('bus'); } else sfx('heal'); this.grace = 1.5; a.store(); a.tell(REST.done, 3); } }; }
   // --- fishing: wait for the bobber to go under, then tap ---
-  fish() { const S = this.app.state; if (!S.team.length) return; const [x, y] = this.A.spots.fishing; this.fishing = { t: 0, at: (S.bg === 'fish' ? 1.6 : 2.4) + Math.random() * 3.5, x: x + 6, y: y + 28 }; S.dir = 'down'; this.near = null; sfx('reel'); setTimeout(() => sfx('plop'), 350); }
+  fish() { const S = this.app.state; if (!S.team.length) return; const [x, y] = this.A.spots.fishing; const [bx, by] = this.A.fishAt || [6, 28]; this.fishing = { t: 0, at: (S.bg === 'fish' ? 1.6 : 2.4) + Math.random() * 3.5, x: x + bx, y: y + by }; S.dir = by < 0 ? 'up' : 'down'; this.near = null; sfx('reel'); setTimeout(() => sfx('plop'), 350); }
   fishTick(dt) { const f = this.fishing; f.t += dt; if (!f.bit && f.t > f.at) { f.bit = true; sfx('bite'); this.pop = { x: this.app.state.x, y: this.app.state.y - 44, t: 0.7 }; } if (f.bit && f.t > f.at + (this.app.state.bg === 'fish' ? 1.1 : 0.8)) this.land(false); }
   hook() { const f = this.fishing; if (f && f.t > 0.5) this.land(!!f.bit); }
   land(ok) {
@@ -113,7 +115,7 @@ export class Walk {
     for (const o of A.things) if (shown(o, done) && o.x - o.s.ax < cx + vw && o.x - o.s.ax + o.s.w > cx && o.y - o.s.ay < cy + vh && o.y - o.s.ay + o.s.h > cy) list.push({ y: o.y + (o.over ? 2 : 0), o });
     if (A.id === 'flat' && this.lump()) { const s = F.lump(), [x, y] = A.spots.lump; list.push({ y: y + 1, s, x, yy: y }); }
     for (const p of A.people) if (shown(p, done)) { const x = this.px(p); if (!on(x, p.y)) continue; const mv = p.roam && !p.still ? Math.cos(now * 0.5) : 0, d = p.roam && !p.still ? (mv > 0 ? 'right' : 'left') : p.face && a.time - (p.faceT || (p.faceT = a.time)) < 8 ? p.face : (p.face = null, p.faceT = 0, p.dir); list.push({ y: p.y, s: person(CAST[p.id], d, p.roam && Math.abs(mv) > 0.25 ? Math.floor(now * 7) % 4 : 0), x: x + (p.id === 'skid' ? Math.round(noise(this.t * 9, 1, 2) * 2 - 1) : 0), sh: 7, id: p.id }); }
-    for (const w of A.wilds) if (!this.gone(w)) { const p = this.spot(w, now); if (!on(p.x, p.y)) continue; const fly = KIN[w.kind].walk === 'fly'; list.push({ y: p.y, s: kinSprite(w.kind, { size: 0.62, frame: Math.floor(this.t * (p.go ? 11 : 6) + w.x) % 8, flip: p.flip }), x: p.x, sh: 10, up: fly ? 3 : 0, w, d: Math.hypot(S.x - p.x, S.y - p.y) }); }
+    for (const w of A.wilds) if (!this.gone(w)) { const p = this.spot(w, now); if (!on(p.x, p.y)) continue; const fly = KIN[w.kind].walk === 'fly'; list.push({ y: p.y, s: kinSprite(w.kind, { size: 0.62, frame: Math.floor(this.t * (p.go ? 11 : 6) + w.x) % 8, flip: p.flip, tint: w.gray ? kinTint({ drained: 1 }) : null }), x: p.x, sh: 10, up: fly ? 3 : 0, w, d: Math.hypot(S.x - p.x, S.y - p.y) }); }
     if (A.id === 'flat' && done('wake') && !done('keys') ) { const [kx, ky] = A.spots.kitchen; const n = done('roaches') ? 0 : 2; for (let i = 0; i < n; i++) list.push({ y: ky - 18 + i * 16, s: kinSprite('sublet', { size: 0.6, frame: Math.floor(this.t * 6 + i * 3) % 8 }), x: kx - 24 + i * 34, sh: 7 }); list.push({ y: ky - 6, s: kinSprite('landroach', { size: 0.62, frame: Math.floor(this.t * 5) % 8 }), x: kx + 22, sh: 11, mark: !done('pound') || done('roaches') }); }
     const walking = this.step > 0, me = lookOf(S); list.push({ y: S.y, s: person(me, S.dir, walking ? Math.floor(this.step) % 4 : 0), x: S.x, sh: 7, me: 1 }); T2?.sprite(list);
     const lead = S.team.find(q => q.hp > 0) || S.team[0]; if (lead) this.crew(list, lead, S.x, S.y, this, walking, dt); const mp = T2?.visible(), mk = T2?.net?.mate?.kin; if (mp && KIN[mk]) this.crew(list, { kind: mk }, mp.x, mp.y, this.mateCrew ||= {}, mp.w, dt);
@@ -122,7 +124,7 @@ export class Walk {
       const s = q.o ? q.o.s : q.s, x = Math.round((q.o ? q.o.x : q.x) - cx), y = Math.round((q.o ? q.o.y : q.yy ?? q.y) - cy), w = q.sh || (q.o?.tree ? 13 : 0); if (w) { g.fillStyle = 'rgba(20,20,40,.28)'; g.beginPath(); g.ellipse(x, y - 1, w, w * 0.42, 0, 0, 7); g.fill(); }
       const hide = q.o && (q.o.tree || q.o.over || s.h > 60) && S.y < q.o.y && S.y > q.o.y - s.ay + 14 && Math.abs(S.x - q.o.x) < s.w / 2 - 4; if (hide) g.globalAlpha = 0.5; g.drawImage(s.img, x - s.ax, y - s.ay - Math.round(q.up || 0)); g.globalAlpha = 1;
       if (q.me) heads.push(['me', x, y - 40]); if (q.mate) heads.push(['mate', x, y - 40, q.mode]); if (q.w && q.d < 50) text(g, '!', x, y - s.h - 1, GOLD, { align: 0.5, outline: INK }); if (q.mark) marks.push([x, y - 60]);
-      if ((q.id === 'lon' && done('keys') && (!done('lon') || (done('still') && !done('rent')))) || (q.id === 'bev' && !S.found.bev && done('keys')) || (q.id && !q.o && a.tale.wants(q.id))) marks.push([x, y - 58]); if (q.o?.id && a.tale.wants(q.o.id)) marks.push([x, y - Math.min(70, q.o.s.ay) - 14]);
+      if ((q.id === 'lon' && done('keys') && (!done('lon') || (done('still') && !done('rent')))) || (q.id === 'bev' && !S.found.bev && done('keys')) || (q.id && !q.o && a.tale.wants(q.id))) marks.push([x, y - 58]); if (q.o?.id && a.tale.wants(q.o.id) && !marks.ids?.has(q.o.id)) (marks.ids ||= new Set()).add(q.o.id), marks.push([x, y - Math.min(70, q.o.s.ay) - 14]);
       if (q.o?.id && FINDS.has(q.o.id) && !S.found[q.o.id] && (this.t * 0.9 + q.o.x) % 3 < 0.5) { g.fillStyle = '#fff6c8'; const k = Math.round(((this.t * 0.9 + q.o.x) % 3) * 8), X = x + ((q.o.x * 7) % 14) - 7, Y = y - 12; g.fillRect(X - k, Y, k * 2 + 1, 1); g.fillRect(X, Y - k, 1, k * 2 + 1); }
       if (q.o?.id === 'still') { glow(g, x, y - 22, 40, 0.5 + Math.sin(this.t * 7) * 0.2, '120,255,90'); }
     }
@@ -143,9 +145,9 @@ export class Walk {
   }
   drawFish(g, cx, cy) { const f = this.fishing, S = this.app.state, x = Math.round(f.x - cx), y = Math.round(f.y - cy), dip = f.bit ? 5 : Math.round(Math.sin(this.t * 3) * 1.2), sx = S.x - cx + 7, sy = S.y - cy - 24; g.fillStyle = '#6a4a2c'; for (let i = 0; i < 12; i++) g.fillRect(Math.round(sx - 4 + i * 0.7), Math.round(sy + 10 - i * 1.4), 1, 2); g.fillStyle = 'rgba(240,248,250,.8)'; for (let i = 0; i <= 20; i++) { const k = i / 20; g.fillRect(Math.round(sx + 4 + (x - sx - 4) * k), Math.round(sy - 6 + (y - sy + 6) * k + Math.sin(k * 3.14) * 6), 1, 1); } if (!f.bit) { g.fillStyle = '#e04030'; g.fillRect(x - 2, y - 4 + dip, 5, 3); g.fillStyle = '#ffffff'; g.fillRect(x - 2, y - 1 + dip, 5, 2); } g.fillStyle = 'rgba(224,246,250,.8)'; const r = Math.round(4 + (this.t * 6) % 5); g.fillRect(x - r, y + 2, r * 2, 1); if (f.bit) { g.fillRect(x - 9, y - 2, 18, 1); g.fillRect(x - 5, y - 6, 2, 4); g.fillRect(x + 4, y - 7, 2, 5); } }
   light(g, A, cx, cy, vw, vh) {
-    if (A.night) return nightLight(g, cx, cy, vw, vh, this.t); if (A.id === 'bar') return barLights(g, cx, cy, vw, vh, this.t, this.app.tale); if (A.id === 'cellar') return;
+    poleRings(g, cx, cy, this.t, this.app.tale); bridgeRings(g, cx, cy, this.t, this.app.tale); if (A.night) return nightLight(g, cx, cy, vw, vh, this.t); if (A.id === 'bar') return barLights(g, cx, cy, vw, vh, this.t, this.app.tale); if (A.id === 'cellar') return;
     if (A.indoor) { g.globalCompositeOperation = 'multiply'; g.fillStyle = '#fff4e4'; g.fillRect(0, 0, vw, vh); g.globalCompositeOperation = 'source-over'; for (const o of A.things) if (o.light) glow(g, o.x - cx, o.y - cy - o.s.ay * 0.7, 34, 0.35); return; }
-    const q = Math.floor(this.now() / 420), want = this.done('still') ? 0 : hash(q, 17) < 0.2 ? 0.55 : 0; this.cloud += (want - this.cloud) * 0.01; const c = this.cloud; // now and then a shower, the same on both phones
+    const q = Math.floor(this.now() / 420), want = hash(q, 17) < 0.14 ? 0.55 : 0; this.cloud += (want - this.cloud) * 0.01; const c = this.cloud; // now and then a shower, the same on both phones
     g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${255 - Math.round(60 * c)},${Math.round(247 - 40 * c)},${Math.round(224 + 8 * c)})`; g.fillRect(0, 0, vw, vh); g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(255,190,90,${0.07 * (1 - c * 1.6)})`; g.fillRect(0, 0, vw, vh);
     if (c < 0.3) for (let i = 0; i < 4; i++) { const x = ((i * 86 - cx * 0.3 + this.t * 3) % (vw + 160) + vw + 160) % (vw + 160) - 60; g.fillStyle = `rgba(255,226,150,${0.05 * (1 - c * 3)})`; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 30, 0); g.lineTo(x - 60, vh); g.lineTo(x - 110, vh); g.fill(); } g.globalCompositeOperation = 'source-over'; rain(g, vw, vh, this.t, c, cx, cy);
   }
@@ -162,7 +164,7 @@ export class Walk {
     const m = S.team[0]; let y = a.safeT + 6; if (m) { const f = m.hp / statsOf(m).hp; if (f < 1) { g.globalAlpha = 0.86; slab(g, 5, y, 46, 8, INK, 2); g.globalAlpha = 1; bar(g, 8, y + 3, 40, 2, f, hpCol(f)); y += 11; } } // only when it's hurt
     { const w = textW('$' + S.money) + 10; g.globalAlpha = 0.86; slab(g, 5, y, w, 15, INK, 2); g.globalAlpha = 1; text(g, '$' + S.money, 10, y + 4, '#a8ec8c'); y += 18; }
     if (T2 && a.tale.room) { T2.chip(g, 5, y); y += 18; const f = this.mateFight(); if (f) a.button('joinf', 5, y, 72, 24, { label: 'Join fight', color: 'gold' }, () => a.tale.enter(f, true)); }
-    poleHud(g, a);
+    poleHud(g, a); lightsHud(g, a); bridgeHud(g, a);
     if (T2?.lead?.wait) { const s = `Bringing ${T2.name} over...`, w = textW(s) + 20; slab(g, (W0 - w) / 2, y0 - 40, w, 20, INK); text(g, s, W0 / 2, y0 - 34, CREAM, { align: 0.5 }); }
     if (!S.flags.moved) { text(g, 'Drag to walk', 56, y0 + a.panelH - a.safeB - 13, DIM, { align: 0.5 }); this.o0 ||= [S.x, S.y]; if (Math.hypot(S.x - this.o0[0], S.y - this.o0[1]) > 40) S.flags.moved = 1; }
   }

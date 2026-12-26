@@ -11,6 +11,7 @@ import { Slots, isSolo } from './slots.js';
 import { back } from './front.js';
 import { Voice } from './voice.js';
 import { face } from './faces.js';
+import { speakerFace } from './stuff4.js';
 import { kinSprite } from './kinart.js';
 import { makeCanvas } from './pix.js';
 
@@ -19,7 +20,7 @@ const kinFace = (kind, open) => { const k = kind + open; if (!heads.has(k)) { co
 
 export const oldPage = app => app.say('', [{ t: 'There\'s a newer version of the game. Nothing\'s lost, this page just needs a reload.', pick: [['Reload', () => { app.store(); app.env.reload?.(); }], ['Later', () => {}]] }]);
 export function build(app, { store, link, connect, url }) {
-  app.env.face = (l, open) => { try { return l.face.kin ? kinFace(l.face.kin, open) : face(l.face.look, l.mood, open); } catch { return null; } };
+  app.env.face = (l, open) => { try { return l.face.speaker ? speakerFace(open) : l.face.kin ? kinFace(l.face.kin, open) : face(l.face.look, l.mood, open); } catch { return null; } };
   const env = app.env, me = store.get('me') || {}, inside = () => app.state && app.name !== 'start', keep = () => store.set('me', me), field = new Walk(app), slots = new Slots(store, env.box); let tale = null, front = null;
   const T = new Together(app, { connect, store, link, free: field.free, slots, ready: l => front.link(l), who: () => inside() ? app.state : me, story: (k, v) => tale.fromRoom(k, v), trade: () => openTrade(app, true), era: () => { if (inside()) { app.store(); app.talk = app.over = null; play(app.state.slot); } }, old: () => oldPage(app) }); tale = new Tale(app); app.restore = new Restore(app); new Voice(app, env.voiceIO);
   env.keepMe = () => { const S = app.state; Object.assign(me, { name: S.name, coat: S.coat, look: S.look }); keep(); };
@@ -30,7 +31,7 @@ export function build(app, { store, link, connect, url }) {
     if (!isSolo(slot)) S = app.restore.catchUp(S); Object.assign(S, { name: me.name, coat: me.coat || 'yellow', bg: me.bg || 'fish', look: me.look || {} }); app.state = S; Object.assign(tale, { card: false, busy: false, choosing: false, joining: false, stepping: 0, backed: 0, tallying: false }); tale.catchUp(); T.hello(); env.fullscreen();
     if (S.battle) { const b = S.battle; S.battle = null; return tale.resume(b); } app.go('field', {});
   };
-front = new Start(app, { me, keep, slots, title: ['Last Call', 'Valley'], sub: 'Chapters one and two', back, url, go: play });
+front = new Start(app, { me, keep, slots, title: ['Last Call', 'Valley'], sub: 'Chapters one to three', back, url, go: play });
   app.scenes = { start: front, field, fight: new Fight(app) };
   return tale;
 }

@@ -4,7 +4,7 @@ import { Net, readLink, newRoom, roomOf, settle } from './net.js';
 import { person } from './people.js';
 import { wrapUp } from './save.js';
 export const cleanName = t => String(t || '').replace(/[^A-Za-z0-9 .'-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
-export const BUILD = 9; // goes up with every release. Both phones have to be on the same one to play together
+export const BUILD = 10; // goes up with every release. Both phones have to be on the same one to play together
 const ME = 'me', IT = 'mate';
 
 export class Together {
@@ -63,7 +63,7 @@ this.o.ready?.(readLink(this.o.link?.get()));
     g.globalAlpha = clamp((far - 60) / 160, 0.35, 0.75); g.fillStyle = INK; const tri = (r, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(X + Math.cos(an) * r, Y + Math.sin(an) * r); g.lineTo(X + Math.cos(an + 2.5) * r, Y + Math.sin(an + 2.5) * r); g.lineTo(X + Math.cos(an - 2.5) * r, Y + Math.sin(an - 2.5) * r); g.fill(); }; tri(10, INK); tri(7.5, GOLD); g.globalAlpha = 1;
   }
   chip(g, x, y) { // who is on, top left
-    const s = this.phase !== 'in' ? 'Alone' : !this.net.online ? 'Reconnecting' : this.here ? this.name + (this.area !== this.me?.area ? { flat: ' is home', block: ' is on the block', strip: ' is on Blister St', bar: ' is at the bar', cellar: ' is in the cellar' }[this.area] || '' : this.mode === '!' ? ' is fighting' : '') : this.net.state === 'away' ? this.name + ' is away' : this.net.full ? 'Friend is away' : 'Waiting for a friend', c = this.phase !== 'in' ? '#9fb4bc' : !this.net.online ? '#ee5a48' : this.here ? '#74cc5c' : '#f4c040', w = textW(s) + 19;
+    const s = this.phase !== 'in' ? 'Alone' : !this.net.online ? 'Reconnecting' : this.here ? this.name + (this.area !== this.me?.area ? { flat: ' is home', block: ' is on the block', strip: ' is on Blister St', bar: ' is at the bar', cellar: ' is in the cellar', landing: ' is by the river', boathouse: ' is in the boathouse', isle: ' is on the island' }[this.area] || '' : this.mode === '!' ? ' is fighting' : '') : this.net.state === 'away' ? this.name + ' is away' : this.net.full ? 'Friend is away' : 'Waiting for a friend', c = this.phase !== 'in' ? '#9fb4bc' : !this.net.online ? '#ee5a48' : this.here ? '#74cc5c' : '#f4c040', w = textW(s) + 19;
     g.globalAlpha = 0.86; slab(g, x, y, w, 15, INK, 2); g.globalAlpha = 1; g.fillStyle = c; g.fillRect(x + 5, y + 5, 5, 5); text(g, s, x + 14, y + 4, CREAM); return w;
   }
   // --- fast travel ---

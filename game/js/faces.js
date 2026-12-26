@@ -346,6 +346,10 @@ export const CAST3 = {
   wren: { coat: 'cream', tee: 'olive', skin: 4, hair: 'green', hs: 'short', shaved: 1, ink: 1, apron: 'olive', build: 'slim', legs: 'jeans', face: { fw: -0.8, jw: -1.4, jl: 0, nose: 'snub', eye: 'wide', iris: 'green', brow: 2, ring: 1, freck: 1, lip: [172, 70, 92], hoop: 1 } },
   ron: { coat: 'plum', tee: 'cream', skin: 0, hair: 'blond', hs: 'thin', mus: 1, wear: 'vest', legs: 'khaki', build: 'slim', tall: 1, hold: 'dart', flight: 'red', face: { fw: -1.4, jw: -1, jl: 2, nose: 'long', eye: 'heavy', iris: 'blue', brow: 2, bags: 2, age: 2, ear: 1 } },
   don: { coat: 'plum', tee: 'yellow', skin: 1, hair: 'grey', hs: 'bald', beard: 2, wear: 'vest', legs: 'khaki', build: 'broad', hold: 'dart', flight: 'teal', face: { fw: 1.6, jw: 2, jl: -0.6, jowl: 1, nose: 'bulb', eye: 'narrow', iris: 'dark', brow: 3, age: 2, ear: 1, teeth: 'gap' } },
+  okafor: { coat: 'cream', tee: 'teal', skin: 3, hair: 'black', hs: 'curls', glasses: 1, legs: 'khaki', build: 'mid', hold: 'clipboard', face: { fw: 0.4, jw: 0.2, jl: 0.2, nose: 'broad', eye: 'wide', iris: 'dark', brow: 1.8, age: 1, lip: [150, 66, 64], lash: 1, teeth: 'gap' } },
+  merle: { coat: 'olive', tee: 'cream', skin: 0, hair: 'grey', hs: 'thin', beard: 1, hatk: 'bucket', hat: 'cream', legs: 'khaki', build: 'broad', wear: 'vest', face: { fw: 1, jw: 1.2, jl: 0.4, nose: 'bulb', eye: 'calm', iris: 'blue', brow: 2.8, age: 3, bags: 1, ear: 1, sun: 1 } },
+  nadine: { coat: 'plum', tee: 'black', skin: 4, hair: 'black', hs: 'bun', glasses: 1, legs: 'black', build: 'slim', tall: 1, wear: 'suit', face: { fw: -0.8, jw: -0.6, jl: 1, nose: 'point', eye: 'wide', iris: 'green', brow: 1.4, age: 1, lip: [168, 52, 70], pearl: 1, lash: 1 } },
 };
-Object.assign(CAST, CAST3); // so they can walk around too
+Object.assign(CAST, CAST3);
+for (const k of ['gus', 'mona', 'sable', 'walt', 'pilar', 'skid']) CAST[k + '3'] = CAST[k]; // the same people, by the river // so they can walk around too
 export { MOODS, FACES };
