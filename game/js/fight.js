@@ -197,10 +197,10 @@ export class Fight {
       row.sort((p, q) => p.z - q.z);
       for (const o of row) {
         if (o.s) { const near = o.fade && b.units.some(u => B.alive(u) && u.y < y && u.y > y - 3 && u.x === o.col); if (near) g.globalAlpha = 0.45; g.drawImage(o.s.img, Math.round(o.x - o.s.ax), Math.round(o.y - o.s.ay)); g.globalAlpha = 1; }
-        else if (o.fire) this.flame(g, o.x, o.y); else this.unit(g, o.u, o.v);
+        else if (o.fire) this.flame(g, o.x, o.y); else { const T = o.v.a > 0.3 && this.tagAt(o.u, o.v); if (T?.behind) this.tag(g, o.u, o.v, T); this.unit(g, o.u, o.v); }
       }
     }
-    for (const u of b.units) { const v = this.v.get(u.id); if (v && v.a > 0.3) this.tag(g, u, v); }
+    for (const u of b.units) { const v = this.v.get(u.id); if (v && v.a > 0.3) { const T = this.tagAt(u, v); if (!T.behind) this.tag(g, u, v, T); } }
     if (this.line) { const [x0, y0, x1, y1] = this.line; g.fillStyle = '#eef6f8'; for (let i = 0; i <= 24; i++) { const k = i / 24; g.fillRect(Math.round(x0 + (x1 - x0) * k), Math.round(y0 + (y1 - y0) * k + Math.sin(k * 3.14) * 5), 1, 1); } }
     if (this.shot) { const [x, y, el] = this.shot, c = ELEMENTS[el].col; g.fillStyle = INK; g.fillRect(x - 4, y - 3, 8, 6); g.fillRect(x - 3, y - 4, 6, 8); g.fillStyle = c; g.fillRect(x - 3, y - 2, 6, 4); g.fillRect(x - 2, y - 3, 4, 6); g.fillStyle = '#fff'; g.fillRect(x - 2, y - 2, 2, 2); }
     if (this.rock) { const s = A.rock(2, 0.4); g.drawImage(s.img, Math.round(this.rock[0] - s.ax), Math.round(this.rock[1] - 4)); }
@@ -225,14 +225,20 @@ export class Fight {
     if (v.dizzy) for (let i = 0; i < 3; i++) { const q = this.t * 7 + i * 2.1; g.fillStyle = GOLD; const X = Math.round(x + Math.cos(q) * 13), YY = Math.round(y - 42 + Math.sin(q) * 4); g.fillRect(X - 1, YY, 3, 1); g.fillRect(X, YY - 1, 1, 3); }
     g.globalAlpha = 1;
   }
-  tag(g, u, v) { // health above the head
-    const p = this.foot(v), k = KIN[u.mon.kind], max = statsOf(u.mon).hp, w = k.big || k.tall || u.mon.wired ? 44 : 24, x = Math.round(clamp(p[0] - w / 2, 3, this.app.W - w - 3)), y = Math.round(Math.max(this.app.safeT + 22, p[1] - (k.big ? 70 : k.tall ? 72 : u.mon.wired ? 54 : 43) - v.z)); g.globalAlpha = v.a;
-    bar(g, x, y, w, 3, v.hp / max, hpCol(v.hp / max)); if (u.side === 'foe') { g.fillStyle = '#ee5a48'; } else g.fillStyle = '#74b8f4'; g.fillRect(x - 3, y - 1, 2, 5);
-    let i = 0; for (const [q, c] of [['burn', '#ff9a4a'], ['soak', '#7cc4ff'], ['root', '#7cd05c'], ['guard', '#dfe8ee'], ['pump', '#ec78b0']]) if (u[q]) { g.fillStyle = INK; g.fillRect(x + i * 6, y + 5, 5, 5); g.fillStyle = c; g.fillRect(x + 1 + i * 6, y + 6, 3, 3); i++; } if (u.owner && u.owner !== this.by && !a_on(this.app)) text(g, this.mateName, x + w / 2, y - 11, '#bfe4ff', { align: 0.5, outline: INK }); g.globalAlpha = 1;
+  // health sits on the ground under the feet, out of the way of the action. If someone stands right below, it slips to the side
+  tagAt(u, v) {
+    const p = this.foot(v), k = KIN[u.mon.kind], w = k.big || k.tall || u.mon.wired ? 34 : 20, o = this.b.units.filter(q => q !== u && this.v.get(q.id)?.a > 0.3).map(q => ({ v: this.v.get(q.id), k: KIN[q.mon.kind] })), W = this.app.W;
+    const free = (x, y) => !o.some(q => { const f = this.foot(q.v), hw = q.k.big ? 26 : q.k.tall ? 16 : 13, top = f[1] - (q.k.big ? 64 : q.k.tall ? 66 : 38); return x < f[0] + hw && x + w > f[0] - hw && y + 4 > top && y < f[1] + 2; });
+    const y = Math.round(Math.min(this.app.viewH - 22, p[1] + (k.big ? 9 : 6))), x = Math.round(p[0] - w / 2); for (const d of [0, BW - 4, 4 - BW, BW + 6, -BW - 6]) if (x + d > 4 && x + d + w < W - 4 && free(x + d, d ? y - 6 : y)) return { x: x + d, y: d ? y - 6 : y, w, under: !d };
+    return { x: clamp(x, 5, W - w - 4), y, w, behind: true };
+  }
+  tag(g, u, v, T = this.tagAt(u, v)) {
+    const { x, y, w } = T, max = statsOf(u.mon).hp, mine = u.owner === this.by; g.globalAlpha = v.a; bar(g, x, y, w, 2, v.hp / max, hpCol(v.hp / max)); g.fillStyle = u.side === 'foe' ? '#ee5a48' : mine ? '#74b8f4' : '#7cd88c'; g.fillRect(x - 3, y - 1, 2, 4);
+    let i = 0; for (const [q, c] of [['burn', '#ff9a4a'], ['soak', '#7cc4ff'], ['root', '#7cd05c'], ['guard', '#dfe8ee'], ['pump', '#ec78b0']]) if (u[q]) { g.fillStyle = INK; g.fillRect(x + i * 5, y + 4, 5, 5); g.fillStyle = c; g.fillRect(x + 1 + i * 5, y + 5, 3, 3); i++; } g.globalAlpha = 1;
   }
   order(g) { // who's in it, and who has already gone this round
     const a = this.app, b = this.b, s = this.F.s, y = a.safeT + 3, list = b.units.filter(u => B.alive(u)).sort((p, q) => (p.side === 'foe') - (q.side === 'foe') || (q.owner === this.by) - (p.owner === this.by)); let x = 5;
-    for (const u of list.slice(0, 5)) { const went = u.side === 'ally' && s.acted[u.owner], w = 22; g.globalAlpha = went ? 0.5 : 1; slab(g, x, y, w, 18, INK, 2); slab(g, x + 1, y + 1, w - 2, 16, u.side === 'foe' ? '#7c3428' : u.owner === this.by ? '#2a5c84' : '#3c6a4a', 2); const k = KIN[u.mon.kind], q = kinSprite(u.mon.kind, { size: k.big ? 0.26 : k.tall ? 0.27 : 0.36, tint: kinTint(u.mon) }); g.save(); g.beginPath(); g.rect(x + 1, y + 1, w - 2, 16); g.clip(); g.drawImage(q.img, Math.round(x + w / 2 - q.ax), Math.round(y + 17 - q.ay)); g.restore(); g.globalAlpha = 1; if (went) { g.fillStyle = '#9cf07c'; g.fillRect(x + w - 8, y + 11, 2, 2); g.fillRect(x + w - 6, y + 13, 2, 2); g.fillRect(x + w - 4, y + 9, 2, 4); } x += w + 3; }
+    for (const u of list.slice(0, 5)) { const went = u.side === 'ally' && s.acted[u.owner], w = 22; g.globalAlpha = went ? 0.5 : 1; slab(g, x, y, w, 18, INK, 2); slab(g, x + 1, y + 1, w - 2, 16, u.side === 'foe' ? '#7c3428' : u.owner === this.by ? '#2a5c84' : '#3c6a4a', 2); const k = KIN[u.mon.kind], q = kinSprite(u.mon.kind, { size: k.big ? 0.26 : k.tall ? 0.27 : 0.36, tint: kinTint(u.mon) }); g.save(); g.beginPath(); g.rect(x + 1, y + 1, w - 2, 16); g.clip(); g.drawImage(q.img, Math.round(x + w / 2 - q.ax), Math.round(y + 17 - q.ay)); g.restore(); g.globalAlpha = 1; { const f = clamp((this.v.get(u.id)?.hp ?? u.mon.hp) / statsOf(u.mon).hp, 0, 1); g.fillStyle = INK; g.fillRect(x + 1, y + 18, w - 2, 4); g.fillStyle = hpCol(f); g.fillRect(x + 2, y + 19, Math.max(1, Math.round((w - 4) * f)), 2); } if (went) { g.fillStyle = '#9cf07c'; g.fillRect(x + w - 8, y + 11, 2, 2); g.fillRect(x + w - 6, y + 13, 2, 2); g.fillRect(x + w - 4, y + 9, 2, 4); } x += w + 3; }
     text(g, 'Round ' + b.round, a.W - 32, y + 6, CREAM, { align: 1, outline: INK });
     if (!this.info.boss) a.button('flee', a.W - 27, y - 1, 23, 20, { icon: 'exit', color: 'slate' }, () => a.say('', [{ t: this.mate ? `Slip out? ${this.mateName} stays in.` : 'Slip out of this fight?', pick: [['Slip out', () => this.flee()], ['Stay', null]] }]));
     else if (this.F.solo) a.button('flee', a.W - 27, y - 1, 23, 20, { icon: 'exit', color: 'slate' }, () => a.say('', [{ t: 'Back off? It\'ll be right here when you\'re ready.', pick: [['Back off', () => { this.flee(); a.scenes.field.stepBack?.(this.info.story); }], ['Stay', null]] }]));

@@ -164,7 +164,7 @@ export class App {
     if (walk && !this.scene.ring) this.emotes.button();
     if (this.env.touch && this.env.canFull && !this.env.standalone && !this.env.isFull() && this.name !== 'title' && this.name !== 'start' && this.name !== 'intro') this.button('full', this.W - 29, this.name === 'fight' ? this.viewH - 25 : this.safeT + 34, 26, this.name === 'fight' ? 22 : 24, { icon: 'full', color: 'slate' }, () => this.env.fullscreen());
     if (this.emotes.open) { if (!walk || this.modal() || this.fade) this.emotes.open = false; else this.emotes.picker(g); }
-    if (this.talk) { this.hot = []; this.drawTalk(dt); }
+    if (this.talk) { const j = !this.talk.watch && this.name === 'field' && this.hot.find(h => h.id === 'joinf'); this.hot = []; this.drawTalk(dt); if (j) this.hot.push(j); } // Join fight works in the middle of a talk too
     if (this.over) { if (!this.over.seen) { this.over.seen = 1; this.toast = null; } this.hot = []; this.emotes.queue.length = 0; this.over.draw(g, dt); }
     if (this.toast) { const q = this.toast; q.t -= dt; const w = textW(q.msg) + 16, y = this.safeT + (this.over ? 8 : 34); slab(g, (this.W - w) / 2, y, w, 16, INK, 2); slab(g, (this.W - w) / 2 + 1, y + 1, w - 2, 14, '#2c4252', 2); text(g, q.msg, this.W / 2, y + 5, CREAM, { align: 0.5 }); if (q.t <= 0) this.toast = null; }
     if (this.savedAt && this.time - this.savedAt < 1.4) { if (!this.over) text(g, 'saved', this.W - 6, this.viewH - 12, CREAM, { align: 1, outline: INK }); }

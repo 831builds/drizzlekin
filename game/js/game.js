@@ -17,7 +17,7 @@ export function build(app, { store, link, connect, url }) {
   const play = async slot => { // open this slot's game. For a room that's the newest of this phone's save and the online one
     if (isSolo(slot)) T.leave(); else if (T.net?.code !== slot) return; let d = read(slot, env.box); if (!isSolo(slot)) d = await T.best(slot, d, upgrade);
     if (d?.newer) return oldPage(app); const fresh = newState(me, slot), S = d ? { ...fresh, ...d.state, items: { ...fresh.items, ...d.state.items } } : fresh; // anything a newer chapter adds starts at its first value
-    Object.assign(S, { name: me.name, coat: me.coat || 'yellow', bg: me.bg || 'fish', look: me.look || {} }); app.state = S; Object.assign(tale, { card: false, busy: false, choosing: false, stepping: 0, backed: 0, tallying: false }); tale.catchUp(); T.hello(); env.fullscreen();
+    Object.assign(S, { name: me.name, coat: me.coat || 'yellow', bg: me.bg || 'fish', look: me.look || {} }); app.state = S; Object.assign(tale, { card: false, busy: false, choosing: false, joining: false, stepping: 0, backed: 0, tallying: false }); tale.catchUp(); T.hello(); env.fullscreen();
     if (S.battle) { const b = S.battle; S.battle = null; return tale.resume(b); } app.go('field', {});
   };
 front = new Start(app, { me, keep, slots, title: ['Last Call', 'Valley'], sub: 'Chapter one, early version', back, url, go: play });

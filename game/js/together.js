@@ -4,7 +4,7 @@ import { Net, readLink, newRoom, roomOf, settle } from './net.js';
 import { person } from './people.js';
 import { wrapUp } from './save.js';
 export const cleanName = t => String(t || '').replace(/[^A-Za-z0-9 .'-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
-export const BUILD = 4; // goes up with every release. Both phones have to be on the same one to play together
+export const BUILD = 5; // goes up with every release. Both phones have to be on the same one to play together
 const ME = 'me', IT = 'mate';
 
 export class Together {
@@ -40,10 +40,10 @@ this.o.ready?.(readLink(this.o.link?.get()));
   hook() {
     const n = this.net, a = this.app;
     n.on.wild = w => { const a2 = this.app; if (!this.me || a2.name === 'start') return; for (const k in w) if (k.startsWith('s_') && w[k].by !== n.slot && w[k].f !== this.joined && n.serverNow() - w[k].t < 60000 && !a2.tale.done(k.slice(2))) { this.joined = w[k].f; this.pending = { id: w[k].f, key: k, t: a2.time }; } };
-    n.on.mate = s => { if (s === 'info') this.o.slots?.mate(n.code, n.mate?.name); if (s === 'info' && n.mate && this.me && a.name !== 'start') { const v = n.mate.v || 0; if (v > BUILD && !this.warned) { this.warned = 1; this.o.old?.(); } else if (v < BUILD) a.tell(`${this.name} needs to reload the page`, 5); } if (s === 'here' && this.was !== 'here') { if (this.me && a.name !== 'start') { a.tell(`${this.name} is here`); sfx('alert'); } } else if (s === 'away' && this.was === 'here') { if (a.name !== 'start') a.tell(`${this.name} went away`); if (this.watch) this.goBack('The talk broke off. Back to where you were.'); if (this.lead?.wait) this.lead.go(); } if (s === 'here' || s === 'away') this.was = s; };
+    n.on.mate = s => { if (s === 'info') this.o.slots?.mate(n.code, n.mate?.name); if (s === 'info' && n.mate && this.me && a.name !== 'start') { const v = n.mate.v || 0; if (v > BUILD && !this.warned) { this.warned = 1; this.o.old?.(); } else if (v < BUILD) a.tell(`${this.name} needs to reload the page`, 5); } if (s === 'here' && this.was !== 'here') { if (this.me && a.name !== 'start') { a.tell(`${this.name} is here`); sfx('alert'); } } else if (s === 'away' && this.was === 'here') { if (a.name !== 'start') a.tell(`${this.name} went away`); if (this.watch) this.goBack('The talk broke off. Back to where you were.'); if (this.lead?.wait) this.drop(); } if (s === 'here' || s === 'away') this.was = s; };
     n.on.emote = i => a.emotes.show(IT, a.emotes.list[i]);
     n.on.kicked = () => { if (this.phase !== 'in') return; const live = this.me && a.name !== 'start'; if (live) a.store(); this.leave(); this.note = 'That game is open in another window.'; if (live) { a.talk = a.over = null; a.go('start', null, 'dark'); } };
-    n.on.talk = v => this.follow(v); n.on.ack = id => { if (this.lead?.wait && id === this.lead.id) this.lead.go(); };
+    n.on.talk = v => this.follow(v); n.on.ack = id => { if (this.lead?.wait && String(id).split('~')[0] === this.lead.id) this.lead.go(); };
     n.on.ask = q => this.invited(q); n.on.answer = (id, y) => { const f = this.asked; if (f?.id === id) { this.asked = null; f.then(y); } };
     n.on.story = (k, v) => { if (v.by !== n.slot && this.me && v.v && this.me.recap?.[k] === undefined) { (this.me.recap ||= {})[k] = 1; if (n.serverNow() - v.at < 60000) a.tell(`${this.name}: ${v.v}`, 4); } this.o.story?.(k, v); };
   }
@@ -51,7 +51,7 @@ this.o.ready?.(readLink(this.o.link?.get()));
   tick(dt) {
     if (this.phase !== 'in' || !this.net) return; const S = this.me; this.net.stat && (this.t = (this.t || 0) + dt);
     const on = S && this.app.name !== 'start' && this.app.name !== 'title', f = this.app.scenes.field; this.net.tick(on ? { x: S.x, y: S.y, d: S.dir, w: this.app.name === 'field' && f?.step > 0 && !this.app.modal() ? 1 : 0, a: S.area + (this.app.name === 'fight' ? '!' : this.watch ? '?' : '') } : { x: 0, y: 0, d: 'down', w: 0, a: 'lobby' });
-    this.p = this.net.partner(); if (this.p?.w) this.stepT += dt * 7.2; else this.stepT = 0;
+    this.p = this.net.partner(); this.fightT = this.mode === '!' ? (this.fightT || 0) + dt : 0; if (this.lead?.wait && this.mode === '!') this.drop(); if (this.watch && (!this.net.talk || (!this.watch.ready && !this.app.fade))) { this.lost = (this.lost || 0) + dt; if (this.lost > 2) this.goBack(); } else this.lost = 0; /* nobody is telling it any more */ if (S && !this.lead && this.net.talk?.by === this.net.slot) { this.stale = (this.stale || 0) + dt; if (this.stale > 2) { this.stale = -8; this.net.endTalk(); } } else this.stale = 0; /* a talk of mine that a reload cut short */ if (this.p?.w) this.stepT += dt * 7.2; else this.stepT = 0;
   }
   visible() { return this.here && this.area === this.me.area ? this.p : null; }
   sprite(list) { const p = this.visible(), m = this.net?.mate; if (p) list.push({ y: p.y - 0.2, s: person({ coat: m?.coat || 'teal', skin: 0, hair: 'brown', hs: 'short', ...(m?.look || {}) }, p.d, p.w ? Math.floor(this.stepT) % 4 : 0), x: p.x, sh: 7, mate: 1, mode: this.mode }); }
@@ -71,11 +71,15 @@ this.o.ready?.(readLink(this.o.link?.get()));
   // --- talks both see. Lines come from `scenes`, which both phones have; only the line number travels. ---
   async tell(id, then, o = {}) {
     const a = this.app, L = a.tale.scene(id), S = a.state; if (!this.here) return this.play(id, L, then);
-    if (this.lead || this.watch) return; const me = this.lead = { id, wait: true, go: () => { if (!me.wait) return; me.wait = false; clearTimeout(me.stop); a.over = null; this.play(id, L, then, true); } };
-    const busy = this.mode === '!'; a.over = { quiet: 1, close: () => {}, draw: g => { const s = busy ? `${this.name} is finishing a fight...` : `Bringing ${this.name} over...`, w = textW(s) + 20; slab(g, (a.W - w) / 2, a.viewH - 40, w, 20, INK); text(g, s, a.W / 2, a.viewH - 34, CREAM, { align: 0.5 }); a.panel(); } };
-    if (!await this.net.lead(id, -1, `${Math.round(S.x)},${Math.round(S.y)},${S.area}`)) { if (this.lead === me) { this.lead = null; a.over = null; } return; } // they started one at the same instant, so watch theirs
-    me.stop = setTimeout(() => me.go(), busy ? 30000 : 6000); // never wait forever for someone who's still fighting
+    if (this.lead || this.watch || this.fighting()) return; const me = this.lead = { id, wait: true, go: () => { if (!me.wait || this.lead !== me) return; if (a.name !== 'field' || a.fade) return this.drop(); me.wait = false; clearTimeout(me.stop); a.over = null; a.talk = null; this.play(id, L, then, true); } };
+    let ok = false; try { ok = await this.net.lead(id, -1, `${Math.round(S.x)},${Math.round(S.y)},${S.area}`); } catch { /* no signal: it comes round again */ }
+    if (this.lead !== me) { if (ok) this.net.endTalk(); return; } if (!ok) { this.lead = null; a.tale.backed = 0; return; } // they started one at the same instant, so watch theirs
+    me.stop = setTimeout(() => me.go(), 6000);
   }
+  // While the other one fights, a talk for two just waits its turn. Nothing is locked: you can walk, open things, or join in.
+  fighting() { if (!this.here || this.mode !== '!') return false; this.app.tale.backed = 0; if (this.fightT > 1.5) this.app.tale.nag(`This part waits for ${this.name}`); return true; }
+  drop() { const me = this.lead; if (!me?.wait) return; clearTimeout(me.stop); this.lead = null; this.app.tale.backed = 0; this.net.endTalk(); } // lets go of a talk that hadn't started. It's offered again later
+
   play(id, L, then, lead) {
     const a = this.app; a.say(L[0].who || '', L, () => { this.lead = null; if (lead) this.net.endTalk(); then?.(); });
     if (lead) { this.net.lead(id, 0); a.talk.onLine = i => { if (i < L.length) this.net.lead(id, i); }; }
@@ -85,7 +89,7 @@ this.o.ready?.(readLink(this.o.link?.get()));
     if (!v) { if (this.watch) this.goBack(); return; } if (v.by === this.net.slot || !a.tale.scene(v.id)) return;
     if (v.i < 0 || !this.watch) {
       if (a.name === 'fight') { this.later = v; return a.tell('Story time! Finish this fight first'); }
-      if (this.watch) return; const [x, y, area] = String(v.p || '').split(','), at = v.p ? { x: +x, y: +y, area } : this.p; if (!at) return;
+      if (this.watch) return; const [x, y, area] = String(v.p || '').split(','), at = v.p ? { x: +x, y: +y, area } : this.p && this.area ? { x: this.p.x, y: this.p.y, area: this.area } : null; if (!at) return;
       this.watch = { id: v.id, i: v.i, ready: false, L: a.tale.scene(v.id) }; a.tale.seen(v.id); a.scenes.field.fishing = null; this.back = { x: S.x, y: S.y, dir: S.dir, area: S.area }; a.over = null; a.talk = null; a.emotes.open = false; sfx('bell');
       a.fade = { t: 0, d: 0.45, how: 'dark', swap: () => { if (!this.watch) return; S.area = at.area; [S.x, S.y] = near(at, this.o.free, S.area); S.dir = S.x < at.x ? 'right' : 'left'; a.scenes.field.jumped?.(); this.watch.ready = true; this.net.ack(v.id); this.show(); } }; return;
     }
@@ -93,6 +97,9 @@ this.o.ready?.(readLink(this.o.link?.get()));
   }
   catchUp() { const v = this.later; this.later = null; if (v && this.net.talk?.id === v.id && this.net.talk.by !== this.net.slot) this.follow({ ...this.net.talk, i: Math.max(-1, this.net.talk.i) }); } // a talk that started while this one was in a fight
   show() { const a = this.app, w = this.watch, L = w.L; if (w.i < 0) { a.talk = { L: [{ who: '', t: `${this.name} pulled you in for this...` }], i: 0, n: 0, watch: this.name }; return; } a.talk = { L, i: Math.min(w.i, L.length - 1), n: 0, watch: this.name }; }
+  toFight() { // a fight of yours began in the same moment as their talk: you fight, and the talk catches up with you after
+    const S = this.app.state; if (!this.watch) return; Object.assign(S, this.back || {}); this.watch = this.back = null; this.app.talk = null; this.app.fade = null; this.later = this.net.talk ? { ...this.net.talk } : null;
+  }
   goBack(msg) { const a = this.app, S = a.state, b = this.back; this.watch = null; this.back = null; a.talk = null; a.talkEnd = a.time; if (b) a.fade = { t: 0, d: 0.45, how: 'dark', swap: () => { Object.assign(S, b); a.scenes.field.jumped?.(); if (msg) a.tell(msg, 3); } }; }
   // --- saves: on this phone every time, online at most every 15 seconds ---
   async online(S) { if (this.phase !== 'in' || S.slot !== this.net.code) return; const t = Date.now(); if (t - (this.savedT || 0) < 15000) { clearTimeout(this.saveLater); this.saveLater = setTimeout(() => { if (this.app.state) this.online(this.safe(this.app.state)); }, 15200 - (t - this.savedT)); return; } this.savedT = t; try { await this.net.save(JSON.stringify(wrapUp(S))); this.savedOK = true; } catch { this.savedT = t - 10000; } }

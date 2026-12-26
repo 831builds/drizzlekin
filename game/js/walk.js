@@ -73,7 +73,7 @@ export class Walk {
   wilds() { const S = this.app.state; if (this.grace || !S.team.some(m => m.hp > 0) || this.app.tale.busy) return; for (const w of this.A.wilds) { if (this.gone(w)) continue; const p = this.spot(w); if (Math.hypot(S.x - p.x, S.y - p.y) < 15) { this.stick = null; this.pop = { x: p.x, y: p.y - 34, t: 0.7 }; this.grace = 2; return this.app.tale.wild(w); } } }
   // --- what's in front of you ---
   mateFight() { // a fight the other one is in, that you could get into
-    const a = this.app, T = a.together; if (!a.tale.room || !T.here || !T.p?.a?.endsWith('!') || !a.state.team.some(m => m.hp > 0)) return null; const W = T.net.wild, k = Object.keys(W).filter(q => W[q].by !== T.net.slot).sort((x, y) => W[y].t - W[x].t)[0]; return k && !k.startsWith('s_') && T.net.serverNow() - W[k].t < 600000 ? { id: W[k].f, key: k } : null;
+    const a = this.app, T = a.together; if (!a.tale.room || !T.here || !T.p?.a?.endsWith('!') || !a.state.team.some(m => m.hp > 0)) return null; const W = T.net.wild, k = Object.keys(W).filter(q => W[q].by !== T.net.slot).sort((x, y) => W[y].t - W[x].t)[0]; return k && !(k.startsWith('s_') && this.done(k.slice(2))) && T.net.serverNow() - W[k].t < 900000 ? { id: W[k].f, key: k } : null;
   }
   findNear() {
     const S = this.app.state, A = this.A, d = { down: [0, 9], up: [0, -11], left: [-11, -1], right: [11, -1] }[S.dir], x = S.x + d[0], y = S.y + d[1]; let best = null, bd = 1e9;
@@ -88,7 +88,7 @@ export class Walk {
     if (!p.roam) return p.x; const S = this.app.state, to = p.x + Math.sin(this.now() * 0.5) * p.roam, t = this.t, dt = Math.min(0.1, Math.max(0, t - (p.pt ?? t))); p.pt = t; if (p.at === undefined || Math.abs(to - p.at) > 80) p.at = to;
     p.still = Math.hypot(S.x - p.at, S.y - p.y) < 30; if (!p.still) p.at += Math.max(-60 * dt, Math.min(60 * dt, to - p.at)); return p.at;
   }
-  act() { const n = this.near, a = this.app; if (!n || a.modal() || a.tale.busy || a.time - (a.talkEnd ?? -9) < 0.4) return; this.stick = null; sfx('tap'); if (n.p) { const S = a.state; if (n.p.x && !n.p.roam) n.p.face = Math.abs(S.x - n.p.x) > Math.abs(S.y - n.p.y) ? (S.x < n.p.x ? 'left' : 'right') : (S.y < n.p.y ? 'up' : 'down'); a.tale.talk(n.p.id); } else a.tale.look(n.o.id, this); }
+  act() { const n = this.near, a = this.app; if (!n || a.modal() || a.tale.busy || a.together?.lead || a.time - (a.talkEnd ?? -9) < 0.4) return; this.stick = null; sfx('tap'); if (n.p) { const S = a.state; if (n.p.x && !n.p.roam) n.p.face = Math.abs(S.x - n.p.x) > Math.abs(S.y - n.p.y) ? (S.x < n.p.x ? 'left' : 'right') : (S.y < n.p.y ? 'up' : 'down'); a.tale.talk(n.p.id); } else a.tale.look(n.o.id, this); }
   rest(home) { const a = this.app, S = a.state; a.fade = { t: 0, d: 0.5, how: 'dark', swap: () => { healAll(S); if (!home) { S.camp = 'stop'; sfx('bus'); } else sfx('heal'); this.grace = 1.5; a.store(); a.tell(REST.done, 3); } }; }
   // --- fishing: wait for the bobber to go under, then tap ---
   fish() { const S = this.app.state; if (!S.team.length) return; const [x, y] = this.A.spots.fishing; this.fishing = { t: 0, at: (S.bg === 'fish' ? 1.6 : 2.4) + Math.random() * 3.5, x: x + 6, y: y + 28 }; S.dir = 'down'; this.near = null; sfx('reel'); setTimeout(() => sfx('plop'), 350); }
@@ -129,7 +129,7 @@ export class Walk {
     for (const [x, y0] of marks) { const y = Math.round(y0 + Math.sin(this.t * 4) * 2); slab(g, x - 7, y - 2, 14, 19, INK, 2); slab(g, x - 6, y - 1, 12, 17, GOLD, 2); g.fillStyle = INK; g.fillRect(x - 1, y + 17, 2, 2); text(g, '!', x, y + 1, '#8a3a14', { align: 0.5, size: 2 }); }
     if (this.fishing) this.drawFish(g, cx, cy);
     if (this.near && !a.modal()) { const n = this.near, x = Math.round(n.x - cx), y = Math.round(n.y - cy + Math.sin(this.t * 5) * 1.5), w = textW(n.label) + 10; slab(g, x - w / 2, y - 14, w, 13, INK, 2); slab(g, x - w / 2 + 1, y - 13, w - 2, 11, PAPER, 2); g.fillStyle = INK; g.fillRect(x - 2, y - 1, 4, 1); g.fillRect(x - 1, y, 2, 1); text(g, n.label, x, y - 11, '#3a2a20', { align: 0.5 }); }
-    for (const [who, x, y, mode] of heads) { if (who === 'mate') { T2.tag(g, x, y - 6); if (mode === '!') text(g, 'fighting', x, y + 44, '#ffb0a0', { align: 0.5, outline: INK }); } a.emotes.over(g, who, x, y); }
+    for (const [who, x, y, mode] of heads) { if (who === 'mate') { T2.tag(g, x, y + 46); if (mode === '!') text(g, 'fighting', x, y + 54, '#ffb0a0', { align: 0.5, outline: INK }); } a.emotes.over(g, who, x, y); }
     if (!a.modal()) T2?.arrow(g, cx, cy, vw, vh, this.t);
     if (this.pop) { this.pop.t -= dt; text(g, '!', this.pop.x - cx, this.pop.y - cy, GOLD, { align: 0.5, outline: INK, size: 2 }); if (this.pop.t < 0) this.pop = null; }
     g.restore(); this.hud(g, dt);
@@ -155,9 +155,10 @@ export class Walk {
     ring(bx, by, 38, INK); ring(bx, by, 37, '#2c4252'); ring(bx, by, 34, '#22384a'); for (const [x, y] of [[0, -29], [0, 29], [-29, 0], [29, 0]]) { g.fillStyle = '#5c7c8c'; for (let i = 0; i < 3; i++) { if (x) g.fillRect(Math.round(bx + x + Math.sign(x) * (2 - i)), Math.round(by - i), 1, i * 2 + 1); else g.fillRect(Math.round(bx - i), Math.round(by + y + Math.sign(y) * (2 - i)), i * 2 + 1, 1); } }
     ring(bx + kx, by + ky, 17, INK); ring(bx + kx, by + ky, 16, '#c4ab80'); ring(bx + kx, by + ky - 1, 15, '#eedcb4'); ring(bx + kx - 3, by + ky - 5, 5, '#fffaea');
     const n = this.near, bw = 66, X = W0 - bw - 10; a.button('act', X, cy - 6, bw, 46, { label: n ? n.label : 'Look', color: n ? 'gold' : 'slate', off: 0, main: 1, quiet: 1 }, () => n ? this.act() : a.tell('Nothing to look at here')); a.button('pack', X, cy - 42, bw, 31, { label: 'Pack', icon: 'pack', color: 'teal' }, () => openMenu(a)); a.button('map', W0 - 31, a.safeT + 6, 26, 24, { icon: 'map', color: 'slate' }, () => openMap(a));
-    const m = S.team[0]; let y = a.safeT + 6; if (m) { const w = 72; g.globalAlpha = 0.86; slab(g, 5, y, w, 21, INK, 2); g.globalAlpha = 1; text(g, nameOf(m), 9, y + 3, CREAM); text(g, m.level, 5 + w - 4, y + 3, GOLD, { align: 1 }); bar(g, 10, y + 14, w - 10, 3, m.hp / statsOf(m).hp, hpCol(m.hp / statsOf(m).hp)); y += 24; }
+    const m = S.team[0]; let y = a.safeT + 6; if (m) { const f = m.hp / statsOf(m).hp; if (f < 1) { g.globalAlpha = 0.86; slab(g, 5, y, 46, 8, INK, 2); g.globalAlpha = 1; bar(g, 8, y + 3, 40, 2, f, hpCol(f)); y += 11; } } // only when it's hurt
     { const w = textW('$' + S.money) + 10; g.globalAlpha = 0.86; slab(g, 5, y, w, 15, INK, 2); g.globalAlpha = 1; text(g, '$' + S.money, 10, y + 4, '#a8ec8c'); y += 18; }
-    if (T2 && a.tale.room) { T2.chip(g, 5, y); y += 18; const f = this.mateFight(); if (f) a.button('joinf', 5, y, 72, 24, { label: 'Join fight', color: 'gold' }, () => a.tale.enter(f)); }
+    if (T2 && a.tale.room) { T2.chip(g, 5, y); y += 18; const f = this.mateFight(); if (f) a.button('joinf', 5, y, 72, 24, { label: 'Join fight', color: 'gold' }, () => a.tale.enter(f, true)); }
+    if (T2?.lead?.wait) { const s = `Bringing ${T2.name} over...`, w = textW(s) + 20; slab(g, (W0 - w) / 2, y0 - 40, w, 20, INK); text(g, s, W0 / 2, y0 - 34, CREAM, { align: 0.5 }); }
     if (!S.flags.moved) { text(g, 'Drag to walk', 56, y0 + a.panelH - a.safeB - 13, DIM, { align: 0.5 }); this.o0 ||= [S.x, S.y]; if (Math.hypot(S.x - this.o0[0], S.y - this.o0[1]) > 40) S.flags.moved = 1; }
   }
 }

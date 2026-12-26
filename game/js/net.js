@@ -117,7 +117,7 @@ export class Net {
   // --- talks both see. The one who started it leads, the other phone follows line by line. ---
   async lead(id, i, p = '') { try { await this.fb.set(this.room('talk'), { by: this.slot, id, i, p }); return true; } catch (e) { if (denied(e)) return false; throw e; } }
   async endTalk() { try { await this.fb.set(this.room('talk'), null); } catch { /* already gone */ } }
-  ack(id) { return this.fb.set(this.room('ack/' + this.slot), id).catch(() => {}); }
+  ack(id) { return this.fb.set(this.room('ack/' + this.slot), id + '~' + rand(4)).catch(() => {}); }
   async vote(q, n) { try { await this.fb.set(this.room(`vote/${q}/${this.slot}`), n); } catch (e) { if (!denied(e)) throw e; } }
   // --- "want to join?" ---
   ask(kind, what) { const id = newId(); this.asked = id; this.fb.set(this.room('ask/' + this.slot), JSON.stringify({ id, kind, what, t: Math.round(this.serverNow()) })).catch(() => {}); return id; }
