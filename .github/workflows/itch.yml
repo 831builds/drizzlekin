@@ -1,0 +1,54 @@
+# Sends the game to https://831builds.itch.io/last-call-valley
+# Runs by itself when the game changes on main. It can also be started by hand from the Actions tab.
+name: Update itch
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'game/**'
+      - 'play/firebase-settings.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: itch
+  cancel-in-progress: false
+
+jobs:
+  itch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Put the itch copy together
+        run: |
+          set -euo pipefail
+          rm -rf itch-build
+          cp -r game itch-build
+          rm -f itch-build/pace.html itch-build/two.html itch-build/voicecheck.html
+          cp play/firebase-settings.txt itch-build/
+          # On itch the settings file sits next to the game, not in ../play/
+          sed -i "s#(/\\\\/play\\\\//.test(location.pathname) ? '' : '../play/') + 'firebase-settings.txt#'firebase-settings.txt#" itch-build/js/online.js
+          grep -q "fetch('firebase-settings.txt?t='" itch-build/js/online.js || { echo "::error::The settings line in game/js/online.js changed, so this needs a new fix. Nothing was sent to itch."; exit 1; }
+
+      - name: Check for broken code
+        run: |
+          set -euo pipefail
+          test -s itch-build/index.html
+          for f in itch-build/js/*.js; do node --input-type=module --check < "$f" || { echo "::error::$f has a mistake in it. Nothing was sent to itch."; exit 1; }; done
+
+      - name: Send it to itch
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BUTLER_API_KEY" ]; then echo "::error::The itch key is missing. Add it in Settings, Secrets and variables, Actions, as BUTLER_API_KEY."; exit 1; fi
+          curl -fsSL -o /tmp/butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q /tmp/butler.zip -d /tmp/butler
+          chmod +x /tmp/butler/butler
+          /tmp/butler/butler push itch-build 831builds/last-call-valley:html5 --userversion "${GITHUB_SHA::7}"
